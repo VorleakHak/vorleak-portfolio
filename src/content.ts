@@ -121,8 +121,10 @@ export const home = {
     lead: 'How I frame messy problems, make tradeoffs, and ship.',
   },
   me: {
-    eyebrow: 'Get to know me',
+    eyebrow: 'About',
+    title: 'Get to *know me*',
     heading: 'Off the *clock*',
+    lead: 'What I love when I’m not designing.',
   },
   journey: {
     eyebrow: 'Experience',
@@ -1123,5 +1125,5 @@ export const coursework = [
 
 export const contact = {
   heading: "Let's *talk.*",
-  line: 'Open to product design and UX internships for Summer 2027.',
+  line: 'Open to product design, UX, and marketing internships for Summer 2027.',
 };

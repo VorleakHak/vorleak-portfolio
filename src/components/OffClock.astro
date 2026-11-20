@@ -1,0 +1,61 @@
+---
+// "Off the clock" cards for the About page. A card shows its photo if the file exists in /public, otherwise an icon.
+import { offClock } from '../content';
+import { url, publicFileExists } from '../lib/utils';
+
+// Simple line icons for the "Off the clock" cards
+const icons: Record<string, string> = {
+  theatre: '<path d="M4 4h9v6a4.5 4.5 0 0 1-9 0z"/><path d="M6.5 8h.01M10.5 8h.01"/><path d="M6.8 11.5a2.5 2.5 0 0 0 3.4 0"/><path d="M15 9h5v5a4 4 0 0 1-6.6 3"/><path d="M16.5 12.5h.01M18.5 12.5h.01"/>',
+  cook: '<path d="M4 11h16"/><path d="M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6"/><path d="M9 7c0-1.5 1-1.5 1-3M13 7c0-1.5 1-1.5 1-3"/><path d="M2 13h2M20 13h2"/>',
+  paw: '<circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 1.7-1.3 2.5-2.5 2.2-1-.3-2-.3-3 0C9.3 19.5 8 18.7 8 17z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+  talk: '<path d="M4 5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3a3 3 0 0 0-2 5a3 3 0 0 0 2 5a3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3a3 3 0 0 1 2 5a3 3 0 0 1-2 5a3 3 0 0 1-6 1"/><path d="M12 9h2.5M12 14h3"/>',
+};
+---
+<ul class="clock">
+  {offClock.map((c, i) => {
+    const hasPhoto = c.photo && publicFileExists(c.photo);
+    const Tag = c.href ? 'a' : 'div';
+    return (
+      <li class:list={['clock__item', `clock__item--${i % 4}`]}>
+        <Tag class="clock__card" href={c.href ? url(c.href) : undefined}>
+          {hasPhoto
+            ? <img class="clock__photo" src={url(c.photo!)} alt="" loading="lazy" decoding="async" />
+            : <svg class="clock__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" set:html={icons[c.icon]} />}
+          <span class="clock__title">{c.title}{c.href && <span aria-hidden="true"> ↗</span>}</span>
+          <span class="clock__text">{c.text}</span>
+        </Tag>
+      </li>
+    );
+  })}
+</ul>
+
+<style>
+  .clock { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 900px) { .clock { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .clock__card {
+    position: relative; display: flex; flex-direction: column; gap: 0.35rem; height: 100%;
+    padding: 1.4rem 1.4rem 1.5rem; border-radius: var(--r);
+    background: var(--tint); color: var(--ink); text-decoration: none;
+    transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  }
+  .clock__item--0 { --tint: rgba(218, 95, 68, 0.12); --icon: var(--coral-deep); }
+  .clock__item--1 { --tint: rgba(235, 199, 102, 0.3); --icon: var(--ink); }
+  .clock__item--2 { --tint: rgba(60, 114, 110, 0.13); --icon: var(--teal); }
+  .clock__item--3 { --tint: var(--card); --icon: var(--ink); }
+  .clock__item--3 .clock__card { border: 1px solid rgba(29, 43, 52, 0.15); }
+  .clock__item:hover .clock__card { transform: translateY(-3px) rotate(-0.4deg); box-shadow: var(--lift); }
+  .clock__item:nth-child(even):hover .clock__card { transform: translateY(-3px) rotate(0.4deg); }
+  a.clock__card:hover { color: var(--ink); }
+  .clock__icon { width: 2.4rem; height: 2.4rem; color: var(--icon); margin-bottom: 1.6rem; }
+  .clock__photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--r) - 4px); margin-bottom: 0.9rem; }
+  .clock__title { font-family: var(--font-display); font-size: clamp(1.5rem, 2.4vw, 1.9rem); line-height: 1.05; }
+  .clock__text { font-size: 0.92rem; line-height: 1.5; color: var(--ink-2); }
+  @media (max-width: 480px) {
+    .clock__card { padding: 1.1rem 1rem 1.2rem; }
+    .clock__icon { width: 2rem; height: 2rem; margin-bottom: 1rem; }
+    .clock__text { font-size: 0.85rem; }
+  }
+
+</style>

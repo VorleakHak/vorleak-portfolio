@@ -3,6 +3,7 @@ import { site } from '../content';
 import { url } from '../lib/utils';
 const home = url('/').replace(/\/?$/, '/');
 const h = (id: string) => `${home}#${id}`;
+const onAbout = Astro.url.pathname.replace(/\/$/, '').endsWith('/about');
 ---
 <header class="site-header">
   <div class="container site-header__inner">
@@ -13,7 +14,7 @@ const h = (id: string) => `${home}#${id}`;
     <nav aria-label="Main">
       <ul>
         <li><a href={h('work')}>Work</a></li>
-        <li><a href={h('about')}>About</a></li>
+        <li><a href={url('/about')} aria-current={onAbout ? 'page' : undefined}>About</a></li>
         <li><a href={url(site.resume)} target="_blank" rel="noopener">Resume<span class="visually-hidden"> (PDF, opens in a new tab)</span></a></li>
         <li><a class="nav-cta" href={h('contact')}>Contact <span aria-hidden="true">↗</span></a></li>
       </ul>
@@ -51,7 +52,8 @@ const h = (id: string) => `${home}#${id}`;
     color: var(--muted); text-decoration: none; font-size: 0.9rem;
     transition: color 0.2s;
   }
-  nav a:hover { color: var(--ink); }
+  nav a:hover, nav a[aria-current='page'] { color: var(--ink); }
+  nav a[aria-current='page'] { text-decoration: underline; text-decoration-color: var(--coral); text-decoration-thickness: 2px; text-underline-offset: 0.4em; }
   nav a.nav-cta {
     gap: 0.3rem; margin-left: 0.35rem; padding: 0 0.95rem; min-height: 40px;
     background: var(--ink); color: var(--bg); border-radius: 999px; font-weight: 600;

@@ -1,0 +1,68 @@
+---
+import Base from '../layouts/Base.astro';
+import Media from '../components/Media.astro';
+import OffClock from '../components/OffClock.astro';
+import { site, home, about } from '../content';
+import { url, emph } from '../lib/utils';
+const homeUrl = url('/').replace(/\/?$/, '/');
+---
+<Base title="About" description={`Get to know ${site.name}: where I'm from, what I love, and how I think.`}>
+  <section class="about-head paper-grid" aria-labelledby="about-title">
+    <div class="container about-head__grid">
+      <div>
+        <p class="eyebrow fade-up">{home.me.eyebrow}</p>
+        <h1 id="about-title" class="highlight fade-up delay-1" set:html={emph(home.me.title)} />
+        <div class="about-head__bio fade-up delay-2">
+          {about.paragraphs.map((p) => <p>{p}</p>)}
+        </div>
+        <ul class="about-head__facts fade-up delay-3" aria-label="Quick facts">
+          {about.facts.map((f) => <li>{f}</li>)}
+        </ul>
+      </div>
+      <figure class="about-head__photo fade-up delay-2">
+        <Media {...about.headshot} ratio="4 / 5" eager />
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="clock-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow eyebrow--teal">{home.me.lead}</p>
+        <h2 id="clock-title" set:html={emph(home.me.heading)} />
+      </div>
+      <OffClock />
+
+      <div class="about-cta">
+        <a class="btn btn--primary" href={`${homeUrl}#work`}>See my work <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn" href={`${homeUrl}#contact`}>Say hello</a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .about-head { padding-block: clamp(2.5rem, 6vw, 4.5rem) clamp(3rem, 7vw, 5rem); border-bottom: 1px solid rgba(29, 43, 52, 0.12); }
+  .about-head__grid { display: grid; gap: 2.5rem; align-items: center; }
+  @media (min-width: 900px) { .about-head__grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr); gap: 5rem; } }
+  .about-head h1 { font-size: clamp(3rem, 7vw, 5.5rem); line-height: 0.92; letter-spacing: -0.035em; }
+  .about-head__bio { max-width: 38rem; }
+  .about-head__bio p { font-size: 1.2rem; line-height: 1.65; }
+  .about-head__facts {
+    list-style: none; margin: 1.5rem 0 0; padding: 0;
+    display: flex; flex-wrap: wrap; gap: 0.5rem;
+  }
+  .about-head__facts li {
+    font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.03em;
+    padding: 0.35rem 0.75rem; border-radius: 999px; background: var(--card); border: 1px solid rgba(29, 43, 52, 0.15);
+  }
+  .about-head__photo { margin: 0; max-width: 320px; position: relative; }
+  .about-head__photo::before {
+    content: ''; position: absolute; inset: 14px -14px -14px 14px;
+    background: var(--teal); border-radius: var(--r);
+  }
+  .about-head__photo > :global(.media) { position: relative; }
+  @media (max-width: 899px) { .about-head__photo { order: -1; max-width: 200px; } }
+
+  .about-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: clamp(2.5rem, 5vw, 3.5rem); }
+</style>
