@@ -118,23 +118,20 @@ export const home = {
   work: {
     eyebrow: 'Featured work',
     heading: 'Selected *case studies*',
-    lead: 'How I frame messy problems, make tradeoffs, and ship. Each one covers the problem, the research, the decisions, and what I learned.',
+    lead: 'How I frame messy problems, make tradeoffs, and ship.',
   },
-  research: {
-    eyebrow: 'Research & design',
-    heading: 'Where I’ve *done the research*',
-    lead: 'Hands-on user testing, qualitative coding and thematic analysis, and usability work, in VR, healthcare, and accessibility.',
+  me: {
+    eyebrow: 'Get to know me',
+    heading: 'Off the *clock*',
   },
-  experience: {
-    eyebrow: 'Also',
-    heading: 'Other *experience*',
-    projectsLabel: 'Strategy project',
-    rolesLabel: 'Roles',
+  journey: {
+    eyebrow: 'Experience',
+    heading: 'Where I’ve *been*',
+    resumeNote: 'The full story is in my resume',
   },
   skills: {
     eyebrow: 'Toolkit',
     heading: 'Skills *& tools*',
-    lead: 'What I use to research, frame, and ship.',
   },
 };
 
@@ -143,7 +140,7 @@ export const home = {
 
 export const about = {
   paragraphs: [
-    "I'm a junior at Tufts studying Human Factors Psychology (HCI), driven to make a real, positive difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S., so I've learned to see products through very different users' eyes. My approach: understand people, imagine what's possible, then build it.",
+    "I'm a junior at Tufts studying Human Factors Psychology (HCI), and I care about design that makes a real difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S. My approach: understand people, imagine what's possible, then build it.",
   ],
   headshot: {
     src: '/images/headshot.jpg',
@@ -154,9 +151,8 @@ export const about = {
   caption: "Fig. 01 — Vorleak Hak, Tufts '28",
   facts: [
     "Tufts '28 · Human Factors Psychology (HCI)",
-    '4 languages: English, Khmer, Thai, French',
-    'Based in Boston area',
-    'Off the clock: musical theatre, culinary enthusiast & dog lover',
+    'Phnom Penh → Japan → Boston',
+    'Speaks English, Khmer, Thai & French',
   ],
 };
 
@@ -172,7 +168,7 @@ export const caseStudies: CaseStudy[] = [
     title: 'Accessible Bilingual Intake: Kiosk + Paper',
     shortTitle: 'La Colaborativa × Tufts',
     oneLiner:
-      'Redesigned the front door of a community nonprofit that sees up to 500 walk-ins a day: a touchscreen kiosk and a bilingual paper form that flag emergencies at first contact. Both passed all 5 usability criteria and launched in June 2026, connected to the organization’s Salesforce CRM.',
+      'Redesigned intake for a nonprofit that sees up to 500 walk-ins a day: a bilingual kiosk and paper form that flag emergencies at first contact.',
     badge: 'Launched',
     tags: ['Service design', 'Accessibility', 'Usability testing'],
     theme: 'sky',
@@ -497,7 +493,7 @@ export const caseStudies: CaseStudy[] = [
     title: 'The Memory Lab',
     shortTitle: 'PSY 53 · Learning game',
     oneLiner:
-      'A browser game with six bite-sized experiments that let players catch their own memory in the act, then explain the psychology behind what just happened.',
+      'A browser game where you catch your own memory in the act, then learn why it happened.',
     tags: ['Learning design', 'Gamification', 'Built & shipped'],
     theme: 'tangerine',
     cover: {
@@ -699,7 +695,7 @@ export const caseStudies: CaseStudy[] = [
     title: 'VR Point-of-View Research',
     shortTitle: 'Tufts IDEA Lab · Owl Head',
     oneLiner:
-      'Running an IRB-approved user study on a VR system that expands effective field of view by 50–60%, to learn whether real people can adapt to a view that no longer matches their head.',
+      'A user study on whether people can adapt to a VR view 50–60% wider than normal.',
     badge: 'Ongoing',
     tags: ['User research', 'Emerging tech (VR)', 'Study design'],
     theme: 'butter',
@@ -849,7 +845,7 @@ export const caseStudies: CaseStudy[] = [
     title: 'Growth & Discoverability Strategy',
     shortTitle: 'ExpressIt Delivery',
     oneLiner:
-      "Working with the owners of a 45-year, family-owned, women-owned B2B same-day delivery company to make their value visible to prospects before they ever become customers.",
+      'Making a premium delivery company’s value visible before prospects ever buy.',
     badge: 'In progress',
     tags: ['Discovery', 'Prioritization', 'Growth strategy'],
     theme: 'lilac',
@@ -1044,7 +1040,28 @@ export const experience: ExperienceItem[] = [
   },
 ];
 
+// ---------- Off the clock ----------
+// The "get to know me" cards. Drop a photo at `photo` (e.g. /public/images/me/theatre.jpg) and it replaces the icon.
+
+export const offClock: { icon: 'theatre' | 'cook' | 'paw' | 'globe' | 'talk' | 'brain'; title: string; text: string; photo?: string; href?: string }[] = [
+  { icon: 'theatre', title: 'Musical theatre', text: 'My favorite kind of storytelling: big feelings, perfect timing.', photo: '/images/me/theatre.jpg' },
+  { icon: 'cook', title: 'In the kitchen', text: 'Culinary enthusiast. I test a recipe, then iterate on it.', photo: '/images/me/cooking.jpg' },
+  { icon: 'paw', title: 'Dog lover', text: 'Will absolutely stop to say hi to your dog.', photo: '/images/me/dog.jpg' },
+  { icon: 'globe', title: 'Three homes', text: 'Phnom Penh, Japan, Boston. “Intuitive” depends on who’s using it.' },
+  { icon: 'talk', title: 'Four languages', text: 'English, Khmer, Thai & French.' },
+  { icon: 'brain', title: 'Memory nerd', text: 'Fascinated by how our brains quietly trick us. It inspired the Memory Lab.', href: '/work/memory-lab' },
+];
+
 // ---------- Skills ----------
+// The home page shows this short toolkit. (The detailed `skills` list below is kept for reference.)
+
+export const toolkit = [
+  { group: 'Design', items: ['Figma', 'Figma Make', 'Prototyping', 'Canva'] },
+  { group: 'Research', items: ['User research', 'Usability testing', 'Interviews & thematic analysis', 'Qualtrics'] },
+  { group: 'Code & data', items: ['HTML', 'CSS', 'Python', 'R', 'Google Analytics'] },
+  { group: 'Strategy', items: ['Design thinking', 'Competitive analysis', 'Go-to-market'] },
+];
+
 
 export const skills = [
   {
@@ -1106,5 +1123,5 @@ export const coursework = [
 
 export const contact = {
   heading: "Let's *talk.*",
-  line: 'Open to APM and product internships for Summer 2027.',
+  line: 'Open to product design and UX internships for Summer 2027.',
 };

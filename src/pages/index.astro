@@ -4,14 +4,22 @@ import CaseCard from '../components/CaseCard.astro';
 import Media from '../components/Media.astro';
 import Txt from '../components/Txt.astro';
 import {
-  site, hero, home, about, caseStudies, experience, skills, certifications, coursework, contact,
+  site, hero, home, about, caseStudies, experience, toolkit, certifications, offClock, contact,
 } from '../content';
-import { url, isTodo, emph } from '../lib/utils';
+import { url, isTodo, emph, publicFileExists } from '../lib/utils';
 
 const featuredStudies = caseStudies.filter((c) => (c.tier ?? 'featured') === 'featured');
 const moreStudies = caseStudies.filter((c) => c.tier === 'more');
-const researchRoles = experience.filter((e) => e.tier === 'research');
-const otherRoles = experience.filter((e) => e.tier === 'other');
+
+// Simple line icons for the "Off the clock" cards
+const icons: Record<string, string> = {
+  theatre: '<path d="M4 4h9v6a4.5 4.5 0 0 1-9 0z"/><path d="M6.5 8h.01M10.5 8h.01"/><path d="M6.8 11.5a2.5 2.5 0 0 0 3.4 0"/><path d="M15 9h5v5a4 4 0 0 1-6.6 3"/><path d="M16.5 12.5h.01M18.5 12.5h.01"/>',
+  cook: '<path d="M4 11h16"/><path d="M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6"/><path d="M9 7c0-1.5 1-1.5 1-3M13 7c0-1.5 1-1.5 1-3"/><path d="M2 13h2M20 13h2"/>',
+  paw: '<circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 1.7-1.3 2.5-2.5 2.2-1-.3-2-.3-3 0C9.3 19.5 8 18.7 8 17z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+  talk: '<path d="M4 5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3a3 3 0 0 0-2 5a3 3 0 0 0 2 5a3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3a3 3 0 0 1 2 5a3 3 0 0 1-2 5a3 3 0 0 1-6 1"/><path d="M12 9h2.5M12 14h3"/>',
+};
 ---
 <Base>
   <!-- ============ INTRO + ABOUT (first thing visitors see) ============ -->
@@ -91,99 +99,84 @@ const otherRoles = experience.filter((e) => e.tier === 'other');
       <div class="work__list">
         {featuredStudies.map((s, i) => <CaseCard study={s} index={i} featured={i === 0} />)}
       </div>
-    </div>
-  </section>
-
-  <!-- ============ RESEARCH & DESIGN EXPERIENCE (most relevant roles) ============ -->
-  <section id="research" class="section section--rule" aria-labelledby="research-title">
-    <div class="container">
-      <div class="section-head">
-        <p class="eyebrow eyebrow--teal">{home.research.eyebrow}</p>
-        <div>
-          <h2 id="research-title" set:html={emph(home.research.heading)} />
-          <p class="lead">{home.research.lead}</p>
+      {moreStudies.length > 0 && (
+        <div class="more-grid">
+          {moreStudies.map((s) => <CaseCard study={s} index={0} compact />)}
         </div>
-      </div>
-      <ul class="roles">
-        {researchRoles.map((e) => (
-          <li class="role">
-            <div class="role__meta">
-              <p class="role__dates"><Txt text={e.dates} /></p>
-              <h3>{e.title}</h3>
-              <p class="role__org">{e.org}</p>
-              {e.caseStudy && <a class="role__link" href={url(`/work/${e.caseStudy}`)}>Read the case study <span aria-hidden="true">↗</span></a>}
-            </div>
-            <div class="role__body">
-              {e.focus && <ul class="role__focus" aria-label="Focus">{e.focus.map((f, i) => <li class:list={{ 'is-key': i === 0 }}>{f}</li>)}</ul>}
-              <ul class="role__bullets">{e.bullets.map((b) => <li><Txt text={b} /></li>)}</ul>
-            </div>
-          </li>
-        ))}
-      </ul>
+      )}
     </div>
   </section>
 
-  <!-- ============ OTHER EXPERIENCE (less relevant to research / APM roles) ============ -->
-  <section id="experience" class="section section--rule" aria-labelledby="exp-title">
+  <!-- ============ OFF THE CLOCK (get to know me) ============ -->
+  <section id="me" class="section section--rule" aria-labelledby="me-title">
     <div class="container">
       <div class="section-head">
-        <p class="eyebrow">{home.experience.eyebrow}</p>
-        <h2 id="exp-title" set:html={emph(home.experience.heading)} />
+        <p class="eyebrow eyebrow--teal">{home.me.eyebrow}</p>
+        <h2 id="me-title" set:html={emph(home.me.heading)} />
       </div>
-
-      <h3 class="sub-label eyebrow eyebrow--muted">{home.experience.projectsLabel}</h3>
-      <div class="more-grid">
-        {moreStudies.map((s) => <CaseCard study={s} index={0} compact />)}
-      </div>
-
-      <h3 class="sub-label eyebrow eyebrow--muted">{home.experience.rolesLabel}</h3>
-      <ul class="exp">
-        {otherRoles.map((e) => (
-          <li class="exp__item">
-            <p class="exp__dates"><Txt text={e.dates} /></p>
-            <h4>{e.title}</h4>
-            <p class="exp__org">{e.org}</p>
-            <ul class="exp__bullets">{e.bullets.map((b) => <li><Txt text={b} /></li>)}</ul>
-          </li>
-        ))}
+      <ul class="clock">
+        {offClock.map((c, i) => {
+          const hasPhoto = c.photo && publicFileExists(c.photo);
+          const Tag = c.href ? 'a' : 'div';
+          return (
+            <li class:list={['clock__item', `clock__item--${i % 4}`, { 'has-photo': hasPhoto }]}>
+              <Tag class="clock__card" href={c.href ? url(c.href) : undefined}>
+                {hasPhoto
+                  ? <img class="clock__photo" src={url(c.photo!)} alt="" loading="lazy" decoding="async" />
+                  : <svg class="clock__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" set:html={icons[c.icon]} />}
+                <span class="clock__title">{c.title}{c.href && <span aria-hidden="true"> ↗</span>}</span>
+                <span class="clock__text">{c.text}</span>
+              </Tag>
+            </li>
+          );
+        })}
       </ul>
     </div>
   </section>
 
-  <!-- ============ SKILLS ============ -->
-  <section id="skills" class="section skills-band" aria-labelledby="skills-title">
-    <div class="container skills-grid">
+  <!-- ============ EXPERIENCE (one line each) + TOOLKIT ============ -->
+  <section id="experience" class="section section--rule" aria-labelledby="exp-title">
+    <div class="container journey">
       <div>
-        <p class="eyebrow eyebrow--teal">{home.skills.eyebrow}</p>
-        <h2 id="skills-title" set:html={emph(home.skills.heading)} />
-        <p class="lead">{home.skills.lead}</p>
+        <p class="eyebrow">{home.journey.eyebrow}</p>
+        <h2 id="exp-title" set:html={emph(home.journey.heading)} />
+        <ul class="timeline">
+          {experience.map((e) => (
+            <li class="timeline__item">
+              <span class="timeline__dates"><Txt text={e.dates} /></span>
+              <span class="timeline__role">
+                <span class="timeline__title">{e.title.replace(/, Owl Head Project$/, '')}</span>
+                <span class="timeline__org">{e.org}</span>
+              </span>
+              {e.caseStudy && <a class="timeline__link" href={url(`/work/${e.caseStudy}`)}>Case study<span class="visually-hidden">: {e.title}</span> <span aria-hidden="true">↗</span></a>}
+            </li>
+          ))}
+        </ul>
+        <a class="timeline__resume" href={url(site.resume)} target="_blank" rel="noopener">{home.journey.resumeNote} <span aria-hidden="true">↗</span><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
       </div>
-      <div>
-        <dl class="skills">
-          {skills.map((g) => (
-            <div class="skills__row">
+
+      <div id="skills" class="toolkit" aria-labelledby="skills-title">
+        <h2 id="skills-title" class="toolkit__heading" set:html={emph(home.skills.heading)} />
+        <dl class="toolkit__list">
+          {toolkit.map((g) => (
+            <div class="toolkit__row">
               <dt>{g.group}</dt>
-              <dd>
-                <ul>{g.items.map((i) => <li>{i}</li>)}</ul>
-              </dd>
+              <dd><ul>{g.items.map((i) => <li>{i}</li>)}</ul></dd>
             </div>
           ))}
         </dl>
-        <div class="certs">
-          <h3 class="eyebrow eyebrow--muted">Certifications</h3>
-          <ul>
-            {certifications.map((c) => (
-              <li class="cert">
-                <div class="cert__img"><Media {...c.image} ratio="4 / 3" fit="contain" /></div>
-                <div class="cert__text">
-                  <span class="cert__name">{c.name}</span>
-                  <span class="cert__meta">{c.issuer} · {c.date}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p class="coursework"><span class="eyebrow eyebrow--muted">Relevant coursework</span>{coursework.join(' · ')}</p>
+        <h3 class="eyebrow eyebrow--muted certs__title">Certifications</h3>
+        <ul class="certs">
+          {certifications.map((c) => (
+            <li class="cert">
+              <div class="cert__img"><Media {...c.image} ratio="4 / 3" fit="contain" /></div>
+              <div class="cert__text">
+                <span class="cert__name">{c.name}</span>
+                <span class="cert__meta">{c.issuer} · {c.date}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   </section>
@@ -342,73 +335,72 @@ const otherRoles = experience.filter((e) => e.tier === 'other');
   /* ---------- Work ---------- */
   .work__list { display: grid; gap: 1.5rem; }
 
-  /* ---------- Research & design roles ---------- */
   .section--rule { border-top: 1px solid rgba(29, 43, 52, 0.12); }
-  .roles { list-style: none; margin: 0; padding: 0; }
-  .role {
-    display: grid; gap: 1rem 3rem;
-    padding: 2rem 0 2.25rem; border-top: 1px solid rgba(29, 43, 52, 0.22);
-  }
-  .role:last-child { border-bottom: 1px solid rgba(29, 43, 52, 0.22); }
-  @media (min-width: 900px) { .role { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); } }
-  .role__dates { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.6rem; }
-  .role__meta h3 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.7rem, 2.6vw, 2.1rem); line-height: 1.05; letter-spacing: -0.01em; margin-bottom: 0.35rem; }
-  .role__org { color: var(--teal); font-weight: 500; margin-bottom: 0.9rem; }
-  .role__link {
-    display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px;
-    font-size: 0.9rem; font-weight: 600; text-decoration: underline;
-    text-decoration-color: var(--coral); text-decoration-thickness: 2px; text-underline-offset: 0.45em;
-  }
-  .role__focus { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .role__focus li {
-    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase;
-    padding: 0.3rem 0.65rem; border-radius: 999px; border: 1px solid rgba(29, 43, 52, 0.18); color: var(--muted);
-  }
-  .role__focus li.is-key { background: var(--ochre); border-color: var(--ochre); color: var(--ink); }
-  .role__bullets { margin: 0; padding-left: 1.05rem; color: var(--ink-2); line-height: 1.7; }
-  .role__bullets li { margin-bottom: 0.55rem; padding-left: 0.25rem; }
-  .role__bullets li::marker { color: var(--coral); }
-  .role__text { color: var(--ink-2); }
-  .role__img { max-width: 440px; }
-
-  /* ---------- Other experience ---------- */
-  .sub-label { margin: 0 0 1.25rem; }
-  .more-grid { display: grid; gap: 1.25rem; margin-bottom: 3.5rem; }
+  .more-grid { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
   @media (min-width: 800px) { .more-grid { grid-template-columns: repeat(2, 1fr); } }
-  .exp { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 3rem; }
-  @media (min-width: 800px) { .exp { grid-template-columns: repeat(2, 1fr); } }
-  .exp__item { padding: 1.5rem 0 2rem; border-top: 1px solid rgba(29, 43, 52, 0.18); }
-  .exp__dates { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.6rem; }
-  .exp__item h4 { margin-bottom: 0.1rem; }
-  .exp__org { color: var(--teal); font-weight: 500; font-size: 0.95rem; margin-bottom: 0.9rem; }
-  .exp__bullets { margin: 0; padding-left: 1.05rem; color: var(--muted); font-size: 0.95rem; line-height: 1.65; }
-  .exp__bullets li { margin-bottom: 0.45rem; padding-left: 0.2rem; }
-  .exp__bullets li::marker { color: var(--coral); }
 
-  /* ---------- Skills ---------- */
-  .skills-band { background: rgba(60, 114, 110, 0.08); border-block: 1px solid rgba(29, 43, 52, 0.12); }
-  .skills-grid { display: grid; gap: 2.5rem 4rem; }
-  @media (min-width: 1000px) { .skills-grid { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); } }
-  .skills-grid .lead { max-width: 22rem; }
-  .skills { margin: 0; }
-  .skills__row { display: grid; gap: 0.35rem 2rem; padding: 1.25rem 0; border-top: 1px solid rgba(29, 43, 52, 0.18); }
-  @media (min-width: 640px) { .skills__row { grid-template-columns: 11rem 1fr; } }
-  .skills__row dt { font-weight: 600; }
-  .skills__row dd { margin: 0; }
-  .skills__row ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; color: var(--muted); }
-  .skills__row li:not(:last-child)::after { content: '·'; margin-inline: 0.55rem; color: var(--teal); }
-  .certs { margin-top: 2.5rem; }
-  .certs .eyebrow { margin-bottom: 0.6rem; }
-  .certs ul { list-style: none; margin: 0; padding: 0; }
-  .cert { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1.1rem; align-items: center; padding: 0.9rem 0; border-top: 1px solid rgba(29, 43, 52, 0.18); }
-  .cert__text { display: flex; flex-direction: column; gap: 0.2rem; }
-  .cert__img :global(.media--contain img) { padding: 0.25rem; }
+  /* ---------- Off the clock ---------- */
+  .clock { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 900px) { .clock { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .clock__card {
+    position: relative; display: flex; flex-direction: column; gap: 0.35rem; height: 100%;
+    padding: 1.4rem 1.4rem 1.5rem; border-radius: var(--r);
+    background: var(--tint); color: var(--ink); text-decoration: none;
+    transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  }
+  .clock__item--0 { --tint: rgba(218, 95, 68, 0.12); --icon: var(--coral-deep); }
+  .clock__item--1 { --tint: rgba(235, 199, 102, 0.3); --icon: var(--ink); }
+  .clock__item--2 { --tint: rgba(60, 114, 110, 0.13); --icon: var(--teal); }
+  .clock__item--3 { --tint: var(--card); --icon: var(--ink); }
+  .clock__item--3 .clock__card { border: 1px solid rgba(29, 43, 52, 0.15); }
+  .clock__item:hover .clock__card { transform: translateY(-3px) rotate(-0.4deg); box-shadow: var(--lift); }
+  .clock__item:nth-child(even):hover .clock__card { transform: translateY(-3px) rotate(0.4deg); }
+  a.clock__card:hover { color: var(--ink); }
+  .clock__icon { width: 2.4rem; height: 2.4rem; color: var(--icon); margin-bottom: 1.6rem; }
+  .clock__photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--r) - 4px); margin-bottom: 0.9rem; }
+  .clock__title { font-family: var(--font-display); font-size: clamp(1.5rem, 2.4vw, 1.9rem); line-height: 1.05; }
+  .clock__text { font-size: 0.92rem; line-height: 1.5; color: var(--ink-2); }
+  @media (max-width: 480px) {
+    .clock__card { padding: 1.1rem 1rem 1.2rem; }
+    .clock__icon { width: 2rem; height: 2rem; margin-bottom: 1rem; }
+    .clock__text { font-size: 0.85rem; }
+  }
+
+  /* ---------- Experience timeline + toolkit ---------- */
+  .journey { display: grid; gap: 4rem; }
+  @media (min-width: 1000px) { .journey { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 5rem; } }
+  .timeline { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+  .timeline__item {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem; align-items: baseline;
+    padding: 1.1rem 0; border-top: 1px solid rgba(29, 43, 52, 0.18);
+  }
+  .timeline__item:last-child { border-bottom: 1px solid rgba(29, 43, 52, 0.18); }
+  .timeline__dates { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--muted); }
+  .timeline__role { display: flex; flex-direction: column; }
+  .timeline__title { font-weight: 600; }
+  .timeline__org { color: var(--teal); font-size: 0.95rem; }
+  .timeline__link, .timeline__resume {
+    display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px;
+    font-size: 0.88rem; font-weight: 600; text-decoration: underline;
+    text-decoration-color: var(--coral); text-decoration-thickness: 2px; text-underline-offset: 0.4em;
+  }
+  .timeline__resume { margin-top: 1rem; }
+
+  .toolkit__heading { font-size: clamp(2.2rem, 4vw, 3rem); }
+  .toolkit__list { margin: 0; }
+  .toolkit__row { padding: 0.9rem 0; border-top: 1px solid rgba(29, 43, 52, 0.18); }
+  .toolkit__row dt { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+  .toolkit__row dd { margin: 0; }
+  .toolkit__row ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .toolkit__row li { font-size: 0.85rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--card); border: 1px solid rgba(29, 43, 52, 0.15); }
+  .certs__title { margin: 2rem 0 0.4rem; }
+  .certs { list-style: none; margin: 0; padding: 0; }
+  .cert { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid rgba(29, 43, 52, 0.18); }
+  .cert__text { display: flex; flex-direction: column; gap: 0.15rem; }
+  .cert__img :global(.media--contain img) { padding: 0.2rem; }
   .cert__img :global(.media__zoom-hint) { display: none; }
-  .cert:last-child { border-bottom: 1px solid rgba(29, 43, 52, 0.18); }
-  .cert__name { font-weight: 600; }
-  .cert__meta { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.04em; color: var(--muted); }
-  .coursework { margin: 2.5rem 0 0; color: var(--muted); font-size: 0.95rem; }
-  .coursework .eyebrow { display: block; margin-bottom: 0.6rem; }
+  .cert__name { font-weight: 600; font-size: 0.9rem; line-height: 1.35; }
+  .cert__meta { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.04em; color: var(--muted); }
 
   /* ---------- Contact ---------- */
   .contact { background: var(--ink); color: var(--bg); padding-block: clamp(5rem, 11vw, 8rem) clamp(4rem, 8vw, 6rem); }
