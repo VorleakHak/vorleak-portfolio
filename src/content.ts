@@ -96,6 +96,8 @@ export const hero = {
    *  then swaps through the phrases below (first one is shown without JS / reduced motion). */
   headline: 'I turn how people think into',
   headlineEndings: ['products they love to use.', 'interfaces that feel effortless.', 'brands they remember.'],
+  /** One-line welcome on the home page (the full bio lives on the About page) */
+  intro: "Welcome in! I'm a Tufts junior in Human Factors Psychology (HCI), designing for the people on the other side of the screen: understand them, imagine what's possible, then build it.",
   /** Shown right under the headline */
   focus: ['Product design', 'UX', 'Marketing'],
   subhead: [

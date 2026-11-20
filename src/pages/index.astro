@@ -34,7 +34,7 @@ const moreStudies = caseStudies.filter((c) => c.tier === 'more');
           {hero.subhead.map((s) => <li>{s}</li>)}
         </ul>
         <div class="intro__about fade-up delay-2">
-          {about.paragraphs.map((p) => <p>{p}</p>)}
+          <p>{hero.intro}</p>
         </div>
         <div class="intro__actions fade-up delay-3">
           <a class="btn btn--primary" href="#work">See my work <span class="arrow" aria-hidden="true">↓</span></a>
