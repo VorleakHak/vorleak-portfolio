@@ -79,7 +79,7 @@ export const site = {
   name: 'Vorleak Hak',
   title: 'Vorleak Hak: Product design, UX & marketing',
   description:
-    'Product designer and Human Factors Psychology (HCI) student at Tufts. Case studies in accessible bilingual service design, interactive learning products, and VR user research.',
+    'Product designer and marketer studying Human Factors Psychology (HCI) at Tufts. Case studies in kiosk and service design, a playable learning game, and brand growth strategy.',
   /** Social preview image (1200×630). Put the file at /public/og-image.png */
   ogImage: '/og-image.png',
   email: 'muninvorleak.hak@tufts.edu',
@@ -99,7 +99,7 @@ export const hero = {
   /** One-line welcome on the home page (the full bio lives on the About page) */
   intro: "Welcome in! I'm a Tufts junior in Human Factors Psychology (HCI), designing for the people on the other side of the screen: understand them, imagine what's possible, then build it.",
   /** Shown right under the headline */
-  focus: ['Product design', 'UX', 'Marketing'],
+  focus: ['Product design', 'UX', 'Marketing & brand'],
   subhead: [
     'Human Factors Psychology (HCI) @ Tufts',
     'Engineering Management & Entrepreneurship minor',
@@ -107,10 +107,10 @@ export const hero = {
   /** The "What I bring" strip under the intro. Each links to the case study that proves it. */
   strengthsHeading: 'What I bring',
   strengths: [
-    { title: 'Designs from research', text: 'Usability testing, interviews & qualitative analysis', href: '/work/owl-head' },
+    { title: 'Designs end to end', text: 'From first sketch to a launched product', href: '/work/la-colaborativa' },
     { title: 'Prototypes & builds', text: 'From Figma to a live product in HTML, CSS & JS', href: '/work/memory-lab' },
-    { title: 'Designs for trust & access', text: 'Bilingual, accessible, urgency-aware intake', href: '/work/la-colaborativa' },
-    { title: 'Works across teams', text: 'Clients, clinicians, engineers & designers', href: '#research' },
+    { title: 'Builds brands people notice', text: 'Brand identity, campaigns & social content', href: '/work/expressit' },
+    { title: 'Starts with people', text: 'Every design decision starts with the user', href: '/about' },
   ],
 };
 
@@ -174,7 +174,7 @@ export const caseStudies: CaseStudy[] = [
     oneLiner:
       'Redesigned intake for a nonprofit that sees up to 500 walk-ins a day: a bilingual kiosk and paper form that flag emergencies at first contact.',
     badge: 'Launched',
-    tags: ['Service design', 'Accessibility', 'Usability testing'],
+    tags: ['Product design', 'Service design', 'Accessibility'],
     theme: 'sky',
     cover: {
       src: '/images/la-colaborativa/kiosk-photo.png',
@@ -498,7 +498,7 @@ export const caseStudies: CaseStudy[] = [
     shortTitle: 'PSY 53 · Learning game',
     oneLiner:
       'A browser game where you catch your own memory in the act, then learn why it happened.',
-    tags: ['Learning design', 'Gamification', 'Built & shipped'],
+    tags: ['Product design', 'Game design', 'Built & shipped'],
     theme: 'tangerine',
     cover: {
       src: '/images/memory-lab/04-reveal.jpg',
@@ -701,7 +701,8 @@ export const caseStudies: CaseStudy[] = [
     oneLiner:
       'A user study on whether people can adapt to a VR view 50–60% wider than normal.',
     badge: 'Ongoing',
-    tags: ['User research', 'Emerging tech (VR)', 'Study design'],
+    tier: 'more',
+    tags: ['UX research', 'Emerging tech (VR)'],
     theme: 'butter',
     cover: {
       src: '/images/owl-head/cover.jpg',
@@ -845,13 +846,12 @@ export const caseStudies: CaseStudy[] = [
   // competitor names, board discussions, or individual people's names.
   {
     slug: 'expressit',
-    tier: 'more',
     title: 'Growth & Discoverability Strategy',
     shortTitle: 'ExpressIt Delivery',
     oneLiner:
       'Making a premium delivery company’s value visible before prospects ever buy.',
     badge: 'In progress',
-    tags: ['Discovery', 'Prioritization', 'Growth strategy'],
+    tags: ['Marketing strategy', 'Brand positioning', 'Growth'],
     theme: 'lilac',
     cover: {
       src: '/images/expressit/team.jpg',
@@ -978,7 +978,7 @@ export type ExperienceItem = {
 
 // Order inside each tier = order on the page. Most relevant first.
 export const experience: ExperienceItem[] = [
-  // ----- Research & design (most relevant) -----
+  // Order = order on the site (design + marketing first)
   {
     tier: 'research',
     title: 'UI/UX Researcher, Owl Head Project',
@@ -993,15 +993,15 @@ export const experience: ExperienceItem[] = [
     ],
   },
   {
-    tier: 'research',
-    title: 'Qualitative Research & Data Analyst Intern',
-    org: "Brigham and Women's Hospital",
-    dates: 'June 2026 – Present',
-    focus: ['Qualitative research', 'Thematic analysis', 'Interview data', 'Cross-cultural research'],
+    tier: 'other',
+    title: 'Brand & Marketing Lead',
+    org: "Sophie Bea's Granola",
+    dates: 'Jan 2026 – Present',
+    focus: ['Go-to-market'],
     bullets: [
-      'Coded 10+ interview transcripts and contributed to thematic analysis for a qualitative healthcare research project in Kratie Province, Cambodia, identifying patterns across participants’ experiences.',
-      'Transcribed, translated (Khmer ↔ English), and quality-checked 30+ interview transcripts, coordinating meetings with Cambodian physicians and multidisciplinary researchers to ensure accurate data collection and project execution.',
-      'Developed training materials and presentation decks for healthcare teams, supporting research implementation and communication across clinical partners.',
+      'Ran a competitive analysis of 15+ granola products at Whole Foods, comparing pricing, packaging, and positioning to find gaps in the market.',
+      'Turned consumer research and competitive findings into go-to-market recommendations and strategy decks for client and retail discussions.',
+      'Led brand identity development, designing 3+ packaging concepts and consumer-facing marketing assets.',
     ],
   },
   {
@@ -1016,20 +1016,6 @@ export const experience: ExperienceItem[] = [
       'Partnered with university staff to streamline communication and raise awareness of campus resources.',
     ],
   },
-
-  // ----- Other experience -----
-  {
-    tier: 'other',
-    title: 'Brand & Marketing Lead',
-    org: "Sophie Bea's Granola",
-    dates: 'Jan 2026 – Present',
-    focus: ['Go-to-market'],
-    bullets: [
-      'Ran a competitive analysis of 15+ granola products at Whole Foods, comparing pricing, packaging, and positioning to find gaps in the market.',
-      'Turned consumer research and competitive findings into go-to-market recommendations and strategy decks for client and retail discussions.',
-      'Led brand identity development, designing 3+ packaging concepts and consumer-facing marketing assets.',
-    ],
-  },
   {
     tier: 'other',
     title: 'Sales & Marketing Intern',
@@ -1040,6 +1026,18 @@ export const experience: ExperienceItem[] = [
       'Generated $3,000+ in direct sales in two months through consultative customer conversations; recognized as Top Performer.',
       'Created and managed 25+ Instagram and TikTok posts, driving 20% organic follower growth in two months.',
       'Gathered direct customer feedback at retail and pop-up events (including SoWa Market), informing promotional materials and event strategy.',
+    ],
+  },
+  {
+    tier: 'research',
+    title: 'Qualitative Research & Data Analyst Intern',
+    org: "Brigham and Women's Hospital",
+    dates: 'June 2026 – Present',
+    focus: ['Qualitative research', 'Thematic analysis', 'Interview data', 'Cross-cultural research'],
+    bullets: [
+      'Coded 10+ interview transcripts and contributed to thematic analysis for a qualitative healthcare research project in Kratie Province, Cambodia, identifying patterns across participants’ experiences.',
+      'Transcribed, translated (Khmer ↔ English), and quality-checked 30+ interview transcripts, coordinating meetings with Cambodian physicians and multidisciplinary researchers to ensure accurate data collection and project execution.',
+      'Developed training materials and presentation decks for healthcare teams, supporting research implementation and communication across clinical partners.',
     ],
   },
 ];
@@ -1060,10 +1058,10 @@ export const offClock: { icon: 'theatre' | 'cook' | 'paw' | 'globe' | 'talk' | '
 // The home page shows this short toolkit. (The detailed `skills` list below is kept for reference.)
 
 export const toolkit = [
-  { group: 'Design', items: ['Figma', 'Figma Make', 'Prototyping', 'Canva'] },
-  { group: 'Research', items: ['User research', 'Usability testing', 'Interviews & thematic analysis', 'Qualtrics'] },
-  { group: 'Code & data', items: ['HTML', 'CSS', 'Python', 'R', 'Google Analytics'] },
-  { group: 'Strategy', items: ['Design thinking', 'Competitive analysis', 'Go-to-market'] },
+  { group: 'Design', items: ['Figma', 'Figma Make', 'Prototyping', 'Canva', 'HTML & CSS'] },
+  { group: 'Marketing & brand', items: ['Brand identity', 'Social content', 'Campaigns', 'Go-to-market', 'Google Analytics'] },
+  { group: 'Research', items: ['User interviews', 'Usability testing', 'Competitive analysis'] },
+  { group: 'Also', items: ['Python', 'R', 'Design thinking'] },
 ];
 
 
