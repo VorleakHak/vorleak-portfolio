@@ -65,6 +65,10 @@ export type CaseStudy = {
   /** 'featured' = big rows at the top of Work (most relevant). 'more' = compact cards under "Other experience". */
   tier?: 'featured' | 'more';
   cover: Media;
+  /** Optional second image the card cross-fades to on hover */
+  preview?: Media;
+  /** "At a glance" box at the top of the case study: a recruiter should get the story in 10 seconds */
+  tldr?: { problem: string; did: string; outcome: string };
   snapshot: { label: string; value: string }[];
   sections: Section[];
 };
@@ -178,6 +182,16 @@ export const caseStudies: CaseStudy[] = [
       alt: 'The La Colaborativa check-in kiosk on its stand, showing the screen "Are you a new or existing member?" with New Member and Existing Member buttons',
       ratio: '5 / 4',
     },
+    preview: {
+      src: '/images/la-colaborativa/kiosk-04-urgency.png',
+      label: 'Kiosk urgency screen',
+      alt: '',
+    },
+    tldr: {
+      problem: 'A nonprofit’s front door was fully manual: no standard intake, no way to flag urgent cases, and real language and literacy barriers.',
+      did: 'Led the project and client relationship, and designed a bilingual touchscreen kiosk plus an equal paper path, tested against five success criteria.',
+      outcome: 'Launched June 2026. Both are in daily use and integrated with the organization’s Salesforce CRM; every test user finished without help.',
+    },
     snapshot: [
       { label: 'Role', value: 'Project Manager / Client Communication Manager & Designer' },
       { label: 'Client', value: 'La Colaborativa, Chelsea, MA' },
@@ -273,6 +287,22 @@ export const caseStudies: CaseStudy[] = [
             tone: 'decision',
             title: 'Decision: two front doors, one system',
             text: 'A touchscreen kiosk for people comfortable with it, and a bilingual paper form as an equal path for anyone who isn’t. Both ask the same questions and flag urgency the same way.',
+          },
+          {
+            type: 'p',
+            text: 'Before designing screens, we mapped the kiosk flow: one shared start (language, then self-serve or audio help), a split for new and returning visitors, and urgency asked early on both paths.',
+          },
+          {
+            type: 'figures',
+            items: [
+              {
+                src: '/images/la-colaborativa/kiosk-sitemap.svg',
+                label: 'Kiosk intake sitemap (v3)',
+                alt: 'Kiosk intake sitemap: Home and language select, then self-serve or audio assisted, then new or returning visitor. New visitors go to urgency level, registration, personal info, and services needed; returning visitors go to urgency level, check-in, purpose of visit, and staff notification. Both paths end at a confirmation screen.',
+                ratio: '680 / 782',
+                fit: 'contain',
+              },
+            ],
           },
           {
             type: 'p',
@@ -476,6 +506,16 @@ export const caseStudies: CaseStudy[] = [
       alt: 'Memory Lab results screen: "Experiment Complete!" with scores of 8/12 recalled, 3/3 primacy, 3/3 recency, a color-coded memory curve, and a Serial Position Effect explanation',
       ratio: '16 / 10',
     },
+    preview: {
+      src: '/images/memory-lab/02-lab.jpg',
+      label: 'Memory Lab experiment menu',
+      alt: '',
+    },
+    tldr: {
+      problem: 'Memory effects are easy to define and hard to believe, until you catch your own brain doing them.',
+      did: 'Prototyped in Figma, then designed and built a browser game of six experiments where the player’s own results are the lesson.',
+      outcome: 'Shipped live. 25 people played it and the project earned an A+. The most common reaction was surprise at their own memory.',
+    },
     snapshot: [
       { label: 'Role', value: 'Solo researcher, designer & builder' },
       { label: 'Context', value: 'Final project for PSY 53, Tufts' },
@@ -669,6 +709,11 @@ export const caseStudies: CaseStudy[] = [
       alt: 'A VR headset with two handheld controllers floating on either side',
       ratio: '16 / 9',
     },
+    tldr: {
+      problem: 'A VR system widens field of view by 50–60%. The open question: can people stay oriented, accurate, and comfortable using it?',
+      did: 'Designed and ran an IRB-approved user study: randomized timed trials, pre/post surveys, and comfort checks at every break.',
+      outcome: '3+ sessions run, 10+ trials analyzed, and 5+ UX recommendations shaping the team’s priorities. Testing continues this semester.',
+    },
     snapshot: [
       { label: 'Role', value: 'UI/UX Researcher' },
       { label: 'Team', value: 'OwlHead team at the Tufts IDEA Lab, led by Prof. James Intriligator: engineers + me as UI/UX researcher' },
@@ -813,6 +858,11 @@ export const caseStudies: CaseStudy[] = [
       label: 'ExpressIt: project team with the client',
       alt: 'Vorleak taking a selfie with the project team and client in a bright room with large windows',
       ratio: '16 / 9',
+    },
+    tldr: {
+      problem: 'A premium service that prospects compare on price, because the difference is invisible before they buy.',
+      did: 'Led discovery with the owners and COO, synthesized six problem areas, and prioritized around one success metric: inbound leads.',
+      outcome: 'In progress. The final plan goes to the client in mid-December.',
     },
     snapshot: [
       { label: 'Role', value: 'Consultant: discovery lead, analyst & deliverable owner' },

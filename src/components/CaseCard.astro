@@ -1,7 +1,7 @@
 ---
 import type { CaseStudy } from '../content';
 import Media from './Media.astro';
-import { url } from '../lib/utils';
+import { url, publicFileExists } from '../lib/utils';
 
 interface Props { study: CaseStudy; index: number; featured?: boolean; compact?: boolean }
 const { study, index, featured = false, compact = false } = Astro.props;
@@ -27,8 +27,11 @@ const accent = { tangerine: 'var(--coral)', sky: 'var(--teal)', lilac: 'var(--in
     <p class="case__cta" aria-hidden="true">Read the case study <span class="case__arrow">↗</span></p>
   </div>
   {!compact && (
-    <div class="case__media">
+    <div class="case__media" style={`view-transition-name: cover-${study.slug}`}>
       <Media {...study.cover} ratio={study.cover.ratio ?? (featured ? '5 / 4' : '4 / 3')} eager={featured} />
+      {study.preview && publicFileExists(study.preview.src) && (
+        <img class="case__preview" src={url(study.preview.src)} alt="" loading="lazy" decoding="async" />
+      )}
     </div>
   )}
 </article>
@@ -51,7 +54,17 @@ const accent = { tangerine: 'var(--coral)', sky: 'var(--teal)', lilac: 'var(--in
   .case:hover, .case:focus-within { box-shadow: var(--lift); transform: translate(-2px, -2px); }
   .case:hover::before, .case:focus-within::before { transform: scaleX(1); }
 
-  .case__media { order: -1; }
+  .case__media { order: -1; position: relative; border-radius: var(--r); overflow: hidden; }
+  .case__media :global(.media img) { transition: transform 0.6s var(--ease); }
+  .case:hover .case__media :global(.media img) { transform: scale(1.035); }
+  /* Hover preview: a second screen fades in over the cover */
+  .case__preview {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: top center;
+    opacity: 0; transition: opacity 0.45s var(--ease);
+  }
+  .case:hover .case__preview, .case:focus-within .case__preview { opacity: 1; }
+  @media (hover: none) { .case__preview { display: none; } }
   .case--compact { padding: 1.5rem 1.6rem 1.6rem; }
   .case--compact .case__meta { margin-bottom: 1rem; }
   .case--compact .case__title { font-size: clamp(1.8rem, 3vw, 2.2rem); }

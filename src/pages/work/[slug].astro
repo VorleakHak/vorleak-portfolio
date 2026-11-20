@@ -32,6 +32,17 @@ const { study, next } = Astro.props;
         <h1 class="fade-up delay-1">{study.title}</h1>
         <p class="study__one fade-up delay-2">{study.oneLiner}</p>
 
+        {study.tldr && (
+          <section class="glance fade-up delay-2" aria-labelledby="glance-title">
+            <h2 id="glance-title" class="glance__title">At a glance</h2>
+            <dl class="glance__grid">
+              <div><dt>Problem</dt><dd>{study.tldr.problem}</dd></div>
+              <div><dt>What I did</dt><dd>{study.tldr.did}</dd></div>
+              <div class="glance__outcome"><dt>Outcome</dt><dd>{study.tldr.outcome}</dd></div>
+            </dl>
+          </section>
+        )}
+
         <!-- 2. Snapshot -->
         <section class="snapshot fade-up delay-3" aria-labelledby="snapshot-title">
           <h2 id="snapshot-title" class="visually-hidden">Project snapshot</h2>
@@ -49,7 +60,7 @@ const { study, next } = Astro.props;
 
     {publicFileExists(study.cover.src) && (
       <div class="container">
-        <div class="study__cover">
+        <div class="study__cover" style={`view-transition-name: cover-${study.slug}`}>
           <Media {...study.cover} ratio={study.cover.ratio ?? '16 / 8'} eager />
         </div>
       </div>
@@ -147,6 +158,18 @@ const { study, next } = Astro.props;
   .badge { background: var(--ochre); color: var(--ink); border-radius: 999px; padding: 0.15rem 0.6rem; letter-spacing: 0.1em; }
   .study__head h1 { font-size: clamp(3.2rem, 9vw, 7rem); line-height: 0.9; letter-spacing: -0.035em; max-width: 14ch; margin-bottom: 0.35em; }
   .study__one { font-size: clamp(1.1rem, 2.2vw, 1.35rem); color: var(--muted); max-width: 40rem; margin-bottom: 3rem; }
+
+  /* At a glance: problem / what I did / outcome */
+  .glance { margin: -1rem 0 1.25rem; }
+  .glance__title {
+    font-family: var(--font-mono); font-size: 0.72rem; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--coral-deep); margin: 0 0 0.75rem;
+  }
+  .glance__grid { display: grid; gap: 1px; margin: 0; background: rgba(29, 43, 52, 0.15); border: 1px solid rgba(29, 43, 52, 0.15); border-radius: var(--r); overflow: hidden; }
+  @media (min-width: 800px) { .glance__grid { grid-template-columns: repeat(3, 1fr); } }
+  .glance__grid > div { background: var(--card); padding: 1.25rem 1.4rem 1.4rem; }
+  .glance__grid dd { font-size: 1rem; line-height: 1.55; }
+  .glance__outcome { box-shadow: inset 0 3px 0 var(--coral); }
 
   .snapshot {
     background: var(--card); border: 1px solid rgba(29, 43, 52, 0.15); border-radius: var(--r);
