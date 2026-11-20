@@ -73,9 +73,9 @@ export type CaseStudy = {
 
 export const site = {
   name: 'Vorleak Hak',
-  title: 'Vorleak Hak: Product, design research & human factors',
+  title: 'Vorleak Hak: Product design, UX & marketing',
   description:
-    'Human Factors Psychology (HCI) student at Tufts. Case studies in accessible bilingual service design, gamified learning, and VR user research.',
+    'Product designer and Human Factors Psychology (HCI) student at Tufts. Case studies in accessible bilingual service design, interactive learning products, and VR user research.',
   /** Social preview image (1200×630). Put the file at /public/og-image.png */
   ogImage: '/og-image.png',
   email: 'muninvorleak.hak@tufts.edu',
@@ -88,20 +88,21 @@ export const site = {
 
 export const hero = {
   greeting: "Hi, I'm Vorleak.",
-  // Wrap words in *asterisks* to set them in italic with the ochre highlight.
-  headline: 'I turn how people think into *products they love to use.*',
-  // Alternate headline, swap in if you prefer:
-  // 'Human factors researcher building products people actually come back to.'
+  /** The headline is this lead-in + an italic, highlighted ending that types itself out,
+   *  then swaps through the phrases below (first one is shown without JS / reduced motion). */
+  headline: 'I turn how people think into',
+  headlineEndings: ['products they love to use.', 'interfaces that feel effortless.', 'brands they remember.'],
+  /** Shown right under the headline */
+  focus: ['Product design', 'UX', 'Marketing'],
   subhead: [
     'Human Factors Psychology (HCI) @ Tufts',
     'Engineering Management & Entrepreneurship minor',
-    'User research & product',
   ],
   /** The "What I bring" strip under the intro. Each links to the case study that proves it. */
   strengthsHeading: 'What I bring',
   strengths: [
-    { title: 'Understands users deeply', text: 'Usability testing, interviews & qualitative analysis', href: '/work/owl-head' },
-    { title: 'Gets learning & motivation', text: 'Designs games that teach by doing', href: '/work/memory-lab' },
+    { title: 'Designs from research', text: 'Usability testing, interviews & qualitative analysis', href: '/work/owl-head' },
+    { title: 'Prototypes & builds', text: 'From Figma to a live product in HTML, CSS & JS', href: '/work/memory-lab' },
     { title: 'Designs for trust & access', text: 'Bilingual, accessible, urgency-aware intake', href: '/work/la-colaborativa' },
     { title: 'Works across teams', text: 'Clients, clinicians, engineers & designers', href: '#research' },
   ],
@@ -138,7 +139,7 @@ export const home = {
 
 export const about = {
   paragraphs: [
-    "I'm a junior at Tufts studying Human Factors Psychology (HCI), driven to make a real, positive difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S., so I've learned to see products through very different users' eyes. I turn research into product decisions, from VR usability testing to qualitative healthcare interviews to a bilingual intake system now used by a nonprofit. My approach: understand people, imagine what's possible, then build it.",
+    "I'm a junior at Tufts studying Human Factors Psychology (HCI), driven to make a real, positive difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S., so I've learned to see products through very different users' eyes. My approach: understand people, imagine what's possible, then build it.",
   ],
   headshot: {
     src: '/images/headshot.jpg',
@@ -1011,7 +1012,7 @@ export const skills = [
     ],
   },
   { group: 'Design', items: ['Figma', 'Figma Make', 'Canva'] },
-  { group: 'Technical', items: ['Python', 'R / RStudio', 'C++', 'Google Analytics', 'Statistics for behavioral sciences', 'Data analytics'] },
+  { group: 'Technical', items: ['HTML', 'CSS', 'Python', 'R / RStudio', 'C++', 'Google Analytics', 'Statistics for behavioral sciences', 'Data analytics'] },
   { group: 'Workplace', items: ['Microsoft 365', 'Google Workspace', 'Qualtrics'] },
   {
     group: 'Languages',

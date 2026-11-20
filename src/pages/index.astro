@@ -20,7 +20,17 @@ const otherRoles = experience.filter((e) => e.tier === 'other');
     <div class="container intro__grid">
       <div class="intro__copy">
         <p class="eyebrow fade-up">{hero.greeting}</p>
-        <h1 id="intro-title" class="highlight fade-up delay-1" set:html={emph(hero.headline)} />
+        <!-- Invisible copies of every ending reserve the tallest height, so nothing jumps while it types -->
+        <h1 id="intro-title" class="headline highlight fade-up delay-1">
+          <span class="visually-hidden">{hero.headline} {hero.headlineEndings[0]}</span>
+          {hero.headlineEndings.map((e) => (
+            <span class="headline__ghost" aria-hidden="true">{hero.headline} <em>{e}</em></span>
+          ))}
+          <span class="headline__live" aria-hidden="true">{hero.headline} <em data-typer={JSON.stringify(hero.headlineEndings)}>{hero.headlineEndings[0]}</em><span class="headline__caret"></span></span>
+        </h1>
+        <ul class="intro__focus fade-up delay-1" aria-label="Focus areas">
+          {hero.focus.map((f) => <li>{f}</li>)}
+        </ul>
         <ul class="intro__sub fade-up delay-1" aria-label="In brief">
           {hero.subhead.map((s) => <li>{s}</li>)}
         </ul>
@@ -197,6 +207,32 @@ const otherRoles = experience.filter((e) => e.tier === 'other');
   </section>
 </Base>
 
+<script>
+  // Types the italic ending, holds it, erases it, types the next one, and loops.
+  const el = document.querySelector<HTMLElement>('[data-typer]');
+  const h1 = el?.closest('.headline');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (el && h1 && !still) {
+    const phrases: string[] = JSON.parse(el.dataset.typer ?? '[]');
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // A trailing space would let the caret wrap onto its own line, so make it non-breaking
+    const show = (t: string) => { el.textContent = t.replace(/ $/, '\u00a0'); };
+    const TYPE = 55, ERASE = 28, HOLD = 2000;
+    (async () => {
+      h1.classList.add('is-typing');
+      el.textContent = '';
+      await wait(500);
+      for (let i = 0; ; i = (i + 1) % phrases.length) {
+        const p = phrases[i];
+        for (let n = 1; n <= p.length; n++) { show(p.slice(0, n)); await wait(TYPE); }
+        await wait(HOLD);
+        for (let n = p.length - 1; n >= 0; n--) { show(p.slice(0, n)); await wait(ERASE); }
+        await wait(300);
+      }
+    })();
+  }
+</script>
+
 <style>
   /* ---------- Intro ---------- */
   .intro { position: relative; overflow: hidden; padding-top: clamp(2.5rem, 5vw, 3.75rem); border-bottom: 1px solid rgba(29, 43, 52, 0.12); }
@@ -214,6 +250,25 @@ const otherRoles = experience.filter((e) => e.tier === 'other');
     font-size: clamp(3rem, 5.4vw, 5rem);
     line-height: 0.92; letter-spacing: -0.035em;
     margin-bottom: 1.4rem; max-width: 16ch;
+  }
+  .headline { display: grid; }
+  .headline > span:not(.visually-hidden) { grid-area: 1 / 1; text-wrap: wrap; }
+  .headline__ghost { visibility: hidden; }
+  .headline__caret {
+    display: none; width: 0.06em; height: 0.8em; margin-left: 0.06em;
+    background: var(--coral); vertical-align: -0.04em;
+  }
+  .headline.is-typing .headline__caret { display: inline-block; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  .intro__focus {
+    list-style: none; padding: 0; margin: 0 0 0.9rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0;
+    font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink);
+  }
+  .intro__focus li:not(:last-child)::after {
+    content: ''; display: inline-block; width: 0.38rem; height: 0.38rem; border-radius: 50%;
+    background: var(--coral); margin-inline: 0.75rem; vertical-align: 0.15em;
   }
   .intro__sub {
     list-style: none; padding: 0; margin: 0 0 1.6rem;
