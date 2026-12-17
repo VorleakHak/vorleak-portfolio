@@ -72,6 +72,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     <canvas tabindex="0" role="application" aria-roledescription="game"
       aria-label="Pixel map of Phnom Penh, Karuizawa and Boston. Use arrow keys or WASD to walk, and E or Space to inspect a glowing landmark. Every landmark is also listed below the map."></canvas>
 
+    <p class="mw__say" role="status" aria-live="polite" hidden></p>
     <div class="mw__passport" role="group" aria-label="Passport">
       <span class="mw__pp-title">Passport</span>
       {WORLD.regions.map((r) => (
@@ -535,8 +536,16 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       }
       if (!S.moving && !cardOpen) {
         const d = S.held[S.held.length - 1];
-        if (d) { S.path = []; S.pending = null; marker = null; tryStep(d); }
-        else if (S.path.length) { const n = S.path.shift()!; if (!tryStep(dirTo(S.cur, n))) { S.path = []; S.pending = null; } }
+        const ahead = (dir: Dir) => ({ x: S.cur.x + D[dir].x, y: S.cur.y + D[dir].y });
+        if (d) {
+          S.path = []; S.pending = null; marker = null;
+          if (trainBlocks(ahead(d))) { S.dir = d; say(); } else tryStep(d);
+        }
+        else if (S.path.length) {
+          const n = S.path[0];
+          if (trainBlocks(n)) { S.dir = dirTo(S.cur, n); say(); } // wait at the crossing, then carry on
+          else { S.path.shift(); if (!tryStep(dirTo(S.cur, n))) { S.path = []; S.pending = null; } }
+        }
         else if (S.pending) { const l = S.pending; S.pending = null; marker = null; faceRect(l); openCard(l, canvas); }
       }
     }
@@ -691,26 +700,52 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         const sy = down ? edge - h : edge;
         c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x0 + 2, sy + 2, 12, h);
         if (kind === 'loco') {
-          px(c, '#1d3029', x0, sy, 12, h); px(c, '#2e4a3f', x0 + 1, sy + 1, 10, h - 2);
+          px(c, '#7a2f50', x0, sy, 12, h); px(c, '#e86a9a', x0 + 1, sy + 1, 10, h - 2);
           const boil = down ? sy + 9 : sy + 1;
-          px(c, '#3a3a42', x0 + 2, boil, 8, 14);
-          for (const k of [2, 7, 12]) px(c, '#c9a227', x0 + 2, down ? boil + 13 - k : boil + k, 8, 1);
+          px(c, '#a8406c', x0 + 2, boil, 8, 14);
+          for (const k of [2, 7, 12]) px(c, '#ffd36b', x0 + 2, down ? boil + 13 - k : boil + k, 8, 1);
           const cab = down ? sy + 1 : sy + h - 9;
-          px(c, '#8a2f2a', x0 + 1, cab, 10, 8); px(c, '#a8443a', x0 + 2, cab + 1, 8, 2);
+          px(c, '#c2416f', x0 + 1, cab, 10, 8); px(c, '#f6a5c0', x0 + 2, cab + 1, 8, 2);
           const ch = down ? sy + h - 8 : sy + 4;
           px(c, '#111', x0 + 4, ch, 4, 4); px(c, '#4a4a4a', x0 + 5, ch + 1, 2, 2);
           chimney = { x: x0 + 6, y: ch + 2 };
           const front = down ? sy + h - 1 : sy;
-          px(c, '#c8463a', x0, front, 12, 1); px(c, '#ffe27a', x0 + 5, front, 2, 1);
+          px(c, '#7a2f50', x0, front, 12, 1); px(c, '#ffe27a', x0 + 5, front, 2, 1);
         } else {
-          px(c, '#1d2b34', x0, sy, 12, h); px(c, '#2f6a9c', x0 + 1, sy + 1, 10, h - 2);
-          px(c, '#e8e0cc', x0 + 3, sy + 1, 6, h - 2); px(c, '#c8463a', x0 + 5, sy + 1, 2, h - 2);
+          px(c, '#7a2f50', x0, sy, 12, h); px(c, '#f29bb5', x0 + 1, sy + 1, 10, h - 2);
+          px(c, '#fff0f5', x0 + 3, sy + 1, 6, h - 2); px(c, '#e2476b', x0 + 5, sy + 1, 2, h - 2);
         }
-        if (i < segs.length - 1) px(c, '#2b2420', x0 + 5, down ? sy - 2 : sy + h, 2, 2);
+        if (i < segs.length - 1) px(c, '#7a2f50', x0 + 5, down ? sy - 2 : sy + h, 2, 2);
         edge = down ? sy - 2 : sy + h + 2;
       });
       c.restore();
       return chimney;
+    }
+
+    // Is the train on (or about to reach) this tile?
+    function trainBlocks(p: P) {
+      if (p.x !== 24) return false;
+      const tr = trainState(performance.now());
+      if (!tr) return false;
+      const pad = 22; // about one step of train travel, so she stops before it reaches her
+      return tr.top - pad < (p.y + 1) * T && tr.top + TRAIN.LEN + pad > p.y * T;
+    }
+    // Little speech bubble over her head
+    const sayEl = root.querySelector<HTMLElement>('.mw__say')!;
+    const LINES = ['Whoa! Let’s not cross yet.', 'Nope. Train first.', 'Choo-choo has right of way.', 'Otis, sit. Stay.', 'I’ll wait for this one…', 'Pink train! Worth the wait.'];
+    let sayUntil = 0, lineIdx = 0;
+    function say() {
+      const now = performance.now();
+      if (now < sayUntil) return;
+      sayEl.textContent = LINES[lineIdx++ % LINES.length];
+      sayEl.hidden = false;
+      sayUntil = now + 2200;
+    }
+    function placeSay(now: number, pX: number, pY: number) {
+      if (sayEl.hidden) return;
+      if (now > sayUntil) { sayEl.hidden = true; return; }
+      sayEl.style.left = `${((pX * T + 8) / canvas.width) * 100}%`;
+      sayEl.style.top = `${((pY * T - 12) / canvas.height) * 100}%`;
     }
 
     // ───────────── Render ─────────────
@@ -764,6 +799,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         sprite(head, PAL, X, Y, flip); sprite(body, PAL, X, Y + 10, flip); sprite(step ? LEGS_WALK : LEGS_STAND, PAL, X, Y + 17, flip);
       } });
       objs.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+      placeSay(now, pX, pY);
 
       // train smoke: puffs grow, drift east and fade
       c.save(); c.beginPath(); c.rect(0, 0, canvas.width, PLAY * T); c.clip();
@@ -923,6 +959,23 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   .mw__stamp.is-stamped::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 0.95em; }
   .mw__pp-count { margin-left: auto; color: #f8f1e4; }
   @media (max-width: 560px) { .mw__pp-name, .mw__pp-title { display: none; } .mw__pp-region:first-of-type { border-left: 0; padding-left: 0; } }
+
+  /* Speech bubble */
+  .mw__say {
+    position: absolute; z-index: 2; margin: 0; transform: translate(-50%, -100%);
+    padding: 0.3rem 0.6rem; border: 2px solid #2b1d17; border-radius: 10px; background: #fff;
+    font: 600 clamp(0.62rem, 1.3vw, 0.82rem)/1.2 var(--font-body); color: #2b1d17; white-space: nowrap;
+    pointer-events: none; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+  }
+  .mw__say::after {
+    content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 10px; margin-left: -5px;
+    background: #fff; border-right: 2px solid #2b1d17; border-bottom: 2px solid #2b1d17; transform: rotate(45deg);
+  }
+  .mw__say[hidden] { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mw__say:not([hidden]) { animation: mw-pop 0.18s var(--ease); }
+    @keyframes mw-pop { from { opacity: 0; transform: translate(-50%, -80%) scale(0.8); } }
+  }
 
   /* Postcard */
   .mw__card {
