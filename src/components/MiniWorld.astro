@@ -304,8 +304,9 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
 
     // ───────────── Sprites ─────────────
     const PAL: Record<string, string> = {
-      k: '#2b1d17', h: '#6b4228', y: '#d9b06a', Y: '#f0d295', s: '#f3c9a6', e: '#1a1010', l: '#f2a09a', m: '#c9566b',
-      c: '#9b6a42', C: '#7a5032', b: '#e8cf9a', n: '#17171c', t: '#4b3f4a', B: '#1b1719',
+      // hair: all brown (h base, y/Y lighter strands) · top: pink (c, C shade, b trim) · jeans (n waist, t/B legs) · S sneakers
+      k: '#2b1d17', h: '#5e3a22', y: '#744829', Y: '#8a5a35', s: '#f3c9a6', e: '#1a1010', l: '#f2a09a', m: '#c9566b',
+      c: '#f29bb5', C: '#d9789a', b: '#f7c3d2', n: '#34507e', t: '#4a6fa5', B: '#45679b', S: '#f1ece4',
     };
     const HEAD_FRONT = ['.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '..khhhhhhhhhhk..', '..khysssssssyhk.', '..kyseessseesyk.', '..kysesssssesyk.', '..kyslsssssslyk.', '..kyysssmsssyyk.', '..kyyykssskyyyk.'];
     const HEAD_BACK = ['.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '..khhhhhhhhhhk..', '..khhhhhhhhhhk..', '..khhyhhhhyhhk..', '..khyyhhhhyyhk..', '..kyyyYyyYyyyk..', '..kyyyyyyyyyyk..', '..kyyyyyyyyyyk..'];
@@ -313,8 +314,8 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const BODY_FRONT = ['..kyyccCbCccyyk.', '..kyccccbccccyk.', '...kcccCbCccck..', '..kscccbcccccsk.', '..kscccbcccccsk.', '...kccCbCccck...', '...kcccccccck...'];
     const BODY_BACK = ['..kyyyyyyyyyyk..', '..kcyyyyyyyyck..', '...kccccccccck..', '..kscccccccccsk.', '..kscccccccccsk.', '...kccccccccck..', '...kcccccccck...'];
     const BODY_SIDE = ['..kyyyyccCck....', '...kyyccccbk....', '...kcccccCbk....', '...kcccscccbk...', '...kcccscccck...', '...kccccccck....', '...kcccccccck...'];
-    const LEGS_STAND = ['....knnnnnnk....', '....kttkkttk....', '....kttkkttk....', '....kBBkkBBk....', '....kBBkkBBk....', '....kBBkkBBk....', '...kBBBkkBBBk...'];
-    const LEGS_WALK = ['....knnnnnnk....', '...kttk..kttk...', '...kttk..kttk...', '...kBBk..kBBk...', '..kBBk....kBBk..', '..kBBk....kBBk..', '.kBBBk....kBBBk.'];
+    const LEGS_STAND = ['....knnnnnnk....', '....kttkkttk....', '....kttkkttk....', '....kBBkkBBk....', '....kBBkkBBk....', '....kBBkkBBk....', '...kSSSkkSSSk...'];
+    const LEGS_WALK = ['....knnnnnnk....', '...kttk..kttk...', '...kttk..kttk...', '...kBBk..kBBk...', '..kBBk....kBBk..', '..kBBk....kBBk..', '.kSSSk....kSSSk.'];
     const OTIS_PAL: Record<string, string> = { k: '#2a2220', t: '#c07a3e', d: '#3a2e2a', w: '#f5efe4', e: '#111' };
     const OTIS_A = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', '.k......kttwwwkk', 'kdk....kdttwwk..', '.kdkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '..kwk.kwk.kwk...', '..kk..kk..kk....'];
     const OTIS_B = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', 'k.......kttwwwkk', '.kdk...kdttwwk..', '..dkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '.kwk..kwk..kwk..', '.kk...kk...kk...'];
@@ -668,6 +669,50 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       canvas.style.cursor = landmarkAt(p) ? 'pointer' : 'default';
     });
 
+    // ───────────── Train (Karuizawa ⇄ Boston line, column 24) ─────────────
+    // Passes every PERIOD ms, alternating down / up. Purely scenery: no collisions.
+    const TRAIN = { PERIOD: 11000, RUN: 4200, LEN: 64 };
+    const smoke: { x: number; y: number; at: number }[] = [];
+    let lastPuff = 0;
+    function trainState(now: number) {
+      if (RM) return null;
+      const ph = now % TRAIN.PERIOD;
+      if (ph > TRAIN.RUN) return null;
+      const p = ph / TRAIN.RUN, down = Math.floor(now / TRAIN.PERIOD) % 2 === 0, span = PLAY * T + TRAIN.LEN;
+      return { top: down ? -TRAIN.LEN + p * span : PLAY * T - p * span, down };
+    }
+    function drawTrain(top: number, down: boolean): P {
+      const c = ctx, x0 = 24 * T + 2;
+      const segs: [string, number][] = [['loco', 24], ['car', 18], ['car', 18]];
+      let edge = down ? top + TRAIN.LEN : top; // front of the train
+      let chimney: P = { x: 0, y: 0 };
+      c.save(); c.beginPath(); c.rect(0, 0, canvas.width, PLAY * T); c.clip();
+      segs.forEach(([kind, h], i) => {
+        const sy = down ? edge - h : edge;
+        c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x0 + 2, sy + 2, 12, h);
+        if (kind === 'loco') {
+          px(c, '#1d3029', x0, sy, 12, h); px(c, '#2e4a3f', x0 + 1, sy + 1, 10, h - 2);
+          const boil = down ? sy + 9 : sy + 1;
+          px(c, '#3a3a42', x0 + 2, boil, 8, 14);
+          for (const k of [2, 7, 12]) px(c, '#c9a227', x0 + 2, down ? boil + 13 - k : boil + k, 8, 1);
+          const cab = down ? sy + 1 : sy + h - 9;
+          px(c, '#8a2f2a', x0 + 1, cab, 10, 8); px(c, '#a8443a', x0 + 2, cab + 1, 8, 2);
+          const ch = down ? sy + h - 8 : sy + 4;
+          px(c, '#111', x0 + 4, ch, 4, 4); px(c, '#4a4a4a', x0 + 5, ch + 1, 2, 2);
+          chimney = { x: x0 + 6, y: ch + 2 };
+          const front = down ? sy + h - 1 : sy;
+          px(c, '#c8463a', x0, front, 12, 1); px(c, '#ffe27a', x0 + 5, front, 2, 1);
+        } else {
+          px(c, '#1d2b34', x0, sy, 12, h); px(c, '#2f6a9c', x0 + 1, sy + 1, 10, h - 2);
+          px(c, '#e8e0cc', x0 + 3, sy + 1, 6, h - 2); px(c, '#c8463a', x0 + 5, sy + 1, 2, h - 2);
+        }
+        if (i < segs.length - 1) px(c, '#2b2420', x0 + 5, down ? sy - 2 : sy + h, 2, 2);
+        edge = down ? sy - 2 : sy + h + 2;
+      });
+      c.restore();
+      return chimney;
+    }
+
     // ───────────── Render ─────────────
     function render(now: number) {
       const c = ctx;
@@ -686,6 +731,16 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         c.fillStyle = 'rgba(232,200,140,0.22)';
         for (const [dx, w, hgt] of [[-35, 8, 9], [-19, 10, 14], [0, 13, 22], [19, 10, 14], [35, 8, 9]]) c.fillRect(Math.round(cx + dx - w / 2), ry + 1, w, hgt);
         c.fillStyle = 'rgba(232,200,140,0.12)'; c.fillRect(l.x * T + 6, ry + 1, l.w * T - 12, 4);
+      }
+
+      // the train, on its rails
+      const tr = trainState(now);
+      if (tr) {
+        const ch = drawTrain(tr.top, tr.down);
+        if (now - lastPuff > 110) { smoke.push({ x: ch.x, y: ch.y, at: now }); lastPuff = now; }
+        const on = Math.floor(now / 300) % 2 === 0;
+        px(c, on ? '#ff4b3a' : '#5a1a14', 24 * T - 3, PATH_Y * T - 3, 2, 2);
+        px(c, on ? '#5a1a14' : '#ff4b3a', 25 * T + 1, (PATH_Y + 1) * T + 1, 2, 2);
       }
 
       // everything with depth, sorted by the y of its base
@@ -709,6 +764,19 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         sprite(head, PAL, X, Y, flip); sprite(body, PAL, X, Y + 10, flip); sprite(step ? LEGS_WALK : LEGS_STAND, PAL, X, Y + 17, flip);
       } });
       objs.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+
+      // train smoke: puffs grow, drift east and fade
+      c.save(); c.beginPath(); c.rect(0, 0, canvas.width, PLAY * T); c.clip();
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const p = smoke[i], age = (now - p.at) / 1500;
+        if (age > 1) { smoke.splice(i, 1); continue; }
+        const r = Math.round(3 + age * 8), x = Math.round(p.x + age * 16 - r / 2), y = Math.round(p.y - age * 6 - r / 2);
+        c.fillStyle = `rgba(250,250,250,${0.85 * (1 - age)})`;
+        c.fillRect(x + 1, y, r - 2, r); c.fillRect(x, y + 1, r, r - 2);
+        c.fillStyle = `rgba(170,170,175,${0.5 * (1 - age)})`;
+        c.fillRect(x + 1, y + r - 2, r - 2, 1);
+      }
+      c.restore();
 
       // atmosphere: lanterns, konbini glow, steam, mist, leaves, golden hour
       const glow = (x: number, y: number, r: number, rgb: string, a: number) => {
