@@ -846,12 +846,12 @@ export const caseStudies: CaseStudy[] = [
   // competitor names, board discussions, or individual people's names.
   {
     slug: 'expressit',
-    title: 'Growth & Discoverability Strategy',
+    title: 'Healthcare Page Redesign & 2027 Marketing Plan',
     shortTitle: 'ExpressIt Delivery',
     oneLiner:
-      'Making a premium delivery company’s value visible before prospects ever buy.',
-    badge: 'In progress',
-    tags: ['Marketing strategy', 'Brand positioning', 'Growth'],
+      'A marketing plan for a B2B courier, and a redesigned healthcare page that shows each kind of buyer why the premium is worth it.',
+    badge: 'Delivered',
+    tags: ['Marketing strategy', 'Web & UX', 'Brand'],
     theme: 'lilac',
     cover: {
       src: '/images/expressit/team.jpg',
@@ -860,16 +860,17 @@ export const caseStudies: CaseStudy[] = [
       ratio: '16 / 9',
     },
     tldr: {
-      problem: 'A premium service that prospects compare on price, because the difference is invisible before they buy.',
-      did: 'Led discovery with the owners and COO, synthesized six problem areas, and prioritized around one success metric: inbound leads.',
-      outcome: 'In progress. The final plan goes to the client in mid-December.',
+      problem: 'Buyers compare couriers on price, and this company’s real advantages, trained employee drivers and a proven reliability record, were invisible online. Its healthcare page spoke to everyone at once.',
+      did: 'Co-captained a six-person team on the company’s 2027 marketing plan, and led the healthcare page: search audit, competitor design audit, and the redesign.',
+      outcome: 'Presented the full plan to the client in December 2026.',
     },
     snapshot: [
-      { label: 'Role', value: 'Consultant: discovery lead, analyst & deliverable owner' },
-      { label: 'Team', value: "Tufts student team, working directly with the company's owners and COO" },
-      { label: 'Context', value: 'Tufts entrepreneurial marketing course, client project' },
-      { label: 'Timeline', value: 'Fall 2026. Final plan presented mid-December' },
-      { label: 'Status', value: 'In progress' },
+      { label: 'Role', value: 'Co-captain; healthcare page lead (research & UX)' },
+      { label: 'Team', value: 'Six Tufts students, working directly with the company’s owners and leadership' },
+      { label: 'Context', value: 'Entrepreneurial marketing course, client project' },
+      { label: 'Timeline', value: 'Fall 2026' },
+      { label: 'Deliverables', value: '2027 marketing plan and client presentation' },
+      { label: 'Methods', value: 'Personas, SEO and AI-search audits, competitor design audit' },
     ],
     sections: [
       {
@@ -878,87 +879,114 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'The company’s service is premium: trained, uniformed employees rather than independent contractors, and a partnership mindset. But prospects compare on price and don’t see the difference until after they become customers.',
+            text: 'ExpressIt is a family-owned, women-owned same-day B2B courier. Its service is premium: trained, uniformed employee drivers instead of gig contractors, and owners who pick up the phone. But prospects compare couriers on price, and none of that shows up until after they become customers.',
+          },
+          {
+            type: 'p',
+            text: 'Healthcare was the clearest growth opportunity, and its web page was where the gap showed most. It spoke to “healthcare” in general, took too long to get to the point, and gave visitors no clear next step.',
           },
           {
             type: 'callout',
             tone: 'insight',
-            title: 'The core product question',
-            text: 'How do you communicate a premium before someone has experienced it?',
+            title: 'The question',
+            text: 'How do you make a premium visible before someone has experienced it?',
           },
         ],
       },
       {
-        id: 'users',
-        heading: 'Discovery & research',
+        id: 'research',
+        heading: 'Research',
         blocks: [
           {
             type: 'p',
-            text: 'I led discovery sessions with the owners and COO to map their business, customers, competitors, and growth goals, then synthesized what we heard into six problem areas:',
+            text: 'We started with the buyers. Three personas, each built from discovery with the client, kept every decision tied to a real job to be done:',
           },
           {
             type: 'cards',
             items: [
-              { title: 'Value perception gap', text: 'Priced above national competitors, and the difference is invisible before purchase.' },
-              { title: 'Concentration risk', text: 'Heavy reliance on a single industry.' },
-              { title: 'Leaky funnel', text: 'Inbound leads arrive with no automated follow-up or nurture.' },
-              { title: 'Discoverability', text: 'Search presence is a long game with noisy signals. Paid search showed a clear, immediate impact on lead volume.' },
-              { title: 'Content', text: "Owner-led social posts lack a consistent cadence and rarely reach beyond the owners' existing network." },
-              { title: 'Trust signals', text: 'The website under-represents the people and history behind the company.' },
+              { title: 'The warehouse manager', text: 'Needs every recurring run covered, and someone who answers when something goes wrong.' },
+              { title: 'The clinical lab manager', text: 'Needs specimens on time and intact, documented handling, and drivers she recognizes.' },
+              { title: 'The supply distributor', text: 'Needs same-day parts for contractors, and a courier that makes his company look reliable in peak season.' },
             ],
+          },
+          {
+            type: 'p',
+            text: 'For the healthcare page, I ran the searches lab and hospital buyers actually type, and asked AI assistants the questions buyers ask. Competitors with dedicated pages for each type of buyer showed up again and again. ExpressIt didn’t show up at all.',
+          },
+          {
+            type: 'p',
+            text: 'Then I audited competitors’ pages as a designer:',
+          },
+          {
+            type: 'cards',
+            items: [
+              { title: 'What works', text: 'One page per type of buyer, a single obvious quote button, and real proof like certifications near the top.' },
+              { title: 'What doesn’t', text: 'Busy text over photos, the same action in different button colors, and filler before any proof.' },
+            ],
+          },
+          {
+            type: 'callout',
+            tone: 'insight',
+            title: 'Key insight',
+            text: 'Search engines and AI assistants reward pages built for one specific buyer. So do people.',
           },
         ],
       },
       {
-        id: 'process',
-        heading: 'Prioritization',
+        id: 'strategy',
+        heading: 'The plan',
         blocks: [
           {
             type: 'p',
-            text: "With a small marketing budget and a lean internal team, we're weighing options by impact vs. effort, including:",
+            text: 'The plan makes the company’s record visible through three objectives, each sized for a small team with AI doing the heavy lifting:',
           },
           {
-            type: 'list',
+            type: 'cards',
             items: [
-              'An automated lead nurture email sequence, so no inbound lead goes cold.',
-              'A homepage refresh focused on trust and search visibility: owner presence, updated visuals, accurate company history.',
-              'A low-risk trial offer that lets prospects experience the service before committing.',
-              'A consistent content plan with topic ideas and a posting cadence.',
-              'Leaning into women-owned positioning and grassroots outreach channels.',
-              'Customer testimonials as proof of value.',
+              { title: 'Founder voice, built for B2B', text: 'An AI assistant that turns the founders’ podcast episodes into LinkedIn posts in their voice, using only facts they provide, where B2B buyers actually spend time.' },
+              { title: 'Make the record visible', text: 'One line on driver gear and the company’s LinkedIn banner: “Every Delivery. Every Time. ExpressIt.” The brand name becomes the promise.' },
+              { title: 'Own the search in healthcare', text: 'Rebuild the healthcare page around specific buyer niches to win search, AI answers, and quote requests. This was my part.' },
             ],
           },
           {
             type: 'callout',
             tone: 'decision',
             title: 'Decision: one success metric',
-            text: 'We aligned with the client on inbound lead volume as the primary measure of success, because that matches how the owners already evaluate marketing.',
+            text: 'Every objective is measured by inbound leads, because that matches how the owners already judge marketing.',
           },
         ],
       },
       {
         id: 'built',
-        heading: 'What we’re delivering',
+        heading: 'The redesign',
         blocks: [
           {
             type: 'p',
-            text: 'An actionable plan the client can start executing in December, not "someday."',
+            text: 'I turned the research into eight recommendations for the new page. The goal: a visitor knows who ExpressIt serves and what to do next within five seconds.',
+          },
+          {
+            type: 'cards',
+            items: [
+              { title: 'Clear in five seconds', text: 'A new headline that says exactly who it’s for, with compliance proof right underneath.' },
+              { title: 'Find your team', text: 'Seven niche tabs, from biotech to pharmacy, each with its own needs, services, and reasons to choose ExpressIt.' },
+              { title: 'Easy to compare', text: 'A service table and checklists that answer the questions buyers would otherwise call about.' },
+              { title: 'One action, one color', text: 'A single button color and a short quote form, so every visit can become a lead.' },
+            ],
           },
         ],
       },
       {
         id: 'outcome',
-        heading: 'Outcome & impact',
+        heading: 'Outcome',
         blocks: [
           {
             type: 'p',
-            text: 'In progress. The final plan goes to the client in mid-December, and I’ll update this page with what they adopt and the early results.',
+            text: 'We presented the full 2027 plan to the client in December 2026. Each objective comes with quarterly targets tied to inbound leads, so the owners can see what’s working and adjust.',
           },
         ],
       },
     ],
   },
-
 ];
 
 // ---------- Other experience ----------
