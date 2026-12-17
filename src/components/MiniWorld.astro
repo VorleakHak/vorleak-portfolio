@@ -1082,7 +1082,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       // landmark sparkles + stamps
       lms.forEach((l, i) => {
         const X = l.x * T, Y = l.y * T, Wd = l.w * T;
-        const top = l.kind === 'angkor' ? Y - 34 : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y + 2 : Y - 6;
+        const top = l.kind === 'angkor' ? Math.max(18, Y - 34) : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y + 2 : Y - 6;
         if (!stamps.has(l.id)) {
           const a = RM ? 0.8 : 0.55 + 0.35 * Math.sin(now / 380 + i);
           const by = top - 8 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 2)), sx = X + Wd / 2;
