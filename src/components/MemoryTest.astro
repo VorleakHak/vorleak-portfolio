@@ -60,7 +60,7 @@ const memoryLab = url('/work/memory-lab');
     const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
     const clear = () => { timers.forEach(clearTimeout); timers = []; };
 
-    if (!sessionStorage.getItem('mt-hidden')) setTimeout(() => (float.hidden = false), 1800);
+    if (!sessionStorage.getItem('mt-hidden') && !document.querySelector('.game')) setTimeout(() => (float.hidden = false), 1800);
     float.querySelector('.mt-float__x')!.addEventListener('click', () => { float.hidden = true; sessionStorage.setItem('mt-hidden', '1'); });
 
     const open = () => { clear(); show('intro'); dlg.showModal(); $<HTMLButtonElement>('.mt__start').focus(); };
