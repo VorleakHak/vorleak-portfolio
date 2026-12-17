@@ -13,6 +13,7 @@
 //  The main stone path runs along row 10. Every landmark automatically gets a
 //  little side path from the main path, so you can drop a new one anywhere.
 //
+//  'angkor' automatically sits on an island in a moat, with a stone causeway in.
 //  kind:  'angkor' | 'foodstalls' | 'fishmarket' | 'isak' | 'onsen' | 'konbini'
 //         | 'jumbo' | 'common' | 'pin'    ← 'pin' is a signpost for any new stop
 //  placeholder: true  → shows a “?” sign and doesn't count toward the passport.
@@ -29,7 +30,7 @@ const WORLD = {
   landmarks: [
     // ── Phnom Penh ──
     { id: 'angkor', region: 'pp', kind: 'angkor', x: 3, y: 1, w: 6, h: 4, title: 'Angkor Wat',
-      text: 'Okay, technically Angkor Wat is in Siem Reap, not Phnom Penh. But it’s on our flag and in every Cambodian’s heart, so it gets a spot on my map.' },
+      text: 'Okay, technically Angkor Wat is in Siem Reap, not Phnom Penh. But it’s on our flag and in every Cambodian’s heart, so it gets a spot on my map, moat and all.' },
     { id: 'food', region: 'pp', kind: 'foodstalls', x: 1, y: 11, w: 4, h: 2, title: 'Street food stalls',
       text: 'When the sun goes down, the carts come out: grilled skewers, num pang, fresh sugarcane juice. Dinner is something you walk to.' },
     { id: 'fish', region: 'pp', kind: 'fishmarket', x: 7, y: 12, w: 4, h: 2, title: 'Fish market',
@@ -171,17 +172,23 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     fill(0, 14, 12, 1, 'S');   // riverside walk
     fill(26, 1, 6, 5, 'Q');    // Tufts quad
     fill(26, 12, 10, 6, 'Q');  // Boston Common lawn
+    // Angkor Wat: island temple ringed by its moat (wider on the sides and front)
+    for (const l of lms.filter((x) => x.kind === 'angkor')) {
+      fill(l.x - 2, l.y - 1, l.w + 4, l.h + 3, 'V');
+      fill(l.x, l.y, l.w, l.h, 'I');
+    }
     for (let x = 0; x < COLS; x++) grid[PATH_Y][x] = x === 12 ? 'B' : x === 24 ? 'X' : 'S';
     // side paths from the main path to every landmark
     for (const l of lms) {
       const cx = l.x + Math.floor((l.w - 1) / 2);
       const pt = regionOf(cx) === 'bos' ? 'R' : 'S';
-      if (l.y > PATH_Y) for (let y = PATH_Y + 1; y < l.y; y++) { if (grid[y][cx] !== 'W') grid[y][cx] = pt; }
-      else if (l.y + l.h - 1 < PATH_Y) for (let y = l.y + l.h; y < PATH_Y; y++) { if (grid[y][cx] !== 'W') grid[y][cx] = pt; }
+      const lay = (y: number) => { const t = grid[y][cx]; if (t === 'V') grid[y][cx] = 'C'; else if (t !== 'W') grid[y][cx] = pt; };
+      if (l.y > PATH_Y) for (let y = PATH_Y + 1; y < l.y; y++) lay(y);
+      else if (l.y + l.h - 1 < PATH_Y) for (let y = l.y + l.h; y < PATH_Y; y++) lay(y);
     }
 
     const inRect = (p: P, r: Rect | Landmark) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
-    const solid: boolean[][] = grid.map((row) => row.map((t) => t === 'W' || t === 'L' || t === 'F'));
+    const solid: boolean[][] = grid.map((row) => row.map((t) => t === 'W' || t === 'V' || t === 'L' || t === 'F'));
     for (const r of [...lms, ...decor]) for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) if (solid[j]) solid[j][i] = true;
 
     // trees, scattered with a fixed seed so the map is the same every visit
@@ -249,6 +256,20 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
           break;
         }
         case 'W': px(c, x <= 12 ? '#6f9a86' : '#4a8fb8', X, Y, T, T); break;
+        case 'V': { // Angkor moat: still water with lotus pads
+          px(c, '#4d8e92', X, Y, T, T);
+          if (grid[y - 1]?.[x] !== 'V' && grid[y - 1]?.[x] !== 'C' && y > 0) px(c, '#3f777b', X, Y, T, 2);
+          if (h % 4 === 0) { const lx = X + 2 + (h % 9), ly = Y + 3 + ((h >> 4) % 8); px(c, '#5f9a4a', lx, ly, 5, 3); px(c, '#4c8239', lx + 2, ly + 1, 1, 1); if (h % 3 === 0) { px(c, '#f6a5c0', lx + 1, ly - 2, 3, 2); px(c, '#fff0f5', lx + 2, ly - 2, 1, 1); } }
+          break;
+        }
+        case 'C': // sandstone causeway across the moat
+          px(c, '#4d8e92', X, Y, T, T);
+          px(c, '#d8bd88', X + 2, Y, 12, T); px(c, '#c4a46c', X + 2, Y + 7, 12, 1); px(c, '#c4a46c', X + 2, Y + 15, 12, 1);
+          px(c, '#9c7444', X + 1, Y, 2, T); px(c, '#9c7444', X + 13, Y, 2, T);
+          break;
+        case 'I': // temple island paving
+          px(c, '#cdb27e', X, Y, T, T); px(c, '#bb9d66', X, Y + 7, T, 1); px(c, '#bb9d66', X + (y % 2 ? 4 : 11), Y, 1, 7);
+          break;
         case 'B':
           px(c, '#a0703f', X, Y, T, T);
           for (let i = 0; i < T; i += 4) px(c, '#7a5032', X + i, Y, 1, T);
@@ -278,7 +299,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     g.fillStyle = 'rgba(255,255,255,0.06)';
     g.fillRect(12 * T, 0, T, PLAY * T); g.fillRect(24 * T, 0, T, PLAY * T);
     const waterTiles: P[] = [];
-    grid.forEach((row, y) => row.forEach((t, x) => { if (t === 'W') waterTiles.push({ x, y }); }));
+    grid.forEach((row, y) => row.forEach((t, x) => { if (t === 'W' || t === 'V') waterTiles.push({ x, y }); }));
 
     // ───────────── Sprites ─────────────
     const PAL: Record<string, string> = {
@@ -638,7 +659,15 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       for (const w of waterTiles) {
         const ph = RM ? 0 : Math.floor(now / 450);
         const v = (hash(w.x, w.y) + ph) % 4;
-        px(c, w.x <= 12 ? '#9cc4b0' : '#9ad7ee', w.x * T + ((v * 5) % 11), w.y * T + 4 + v * 2, 4, 1);
+        px(c, grid[w.y][w.x] === 'V' ? '#8cc6c6' : w.x <= 12 ? '#9cc4b0' : '#9ad7ee', w.x * T + ((v * 5) % 11), w.y * T + 4 + v * 2, 4, 1);
+      }
+
+      // Angkor's reflection in the moat
+      for (const l of lms.filter((x) => x.kind === 'angkor')) {
+        const ry = (l.y + l.h) * T, cx = l.x * T + (l.w * T) / 2;
+        c.fillStyle = 'rgba(232,200,140,0.22)';
+        for (const [dx, w, hgt] of [[-35, 8, 9], [-19, 10, 14], [0, 13, 22], [19, 10, 14], [35, 8, 9]]) c.fillRect(Math.round(cx + dx - w / 2), ry + 1, w, hgt);
+        c.fillStyle = 'rgba(232,200,140,0.12)'; c.fillRect(l.x * T + 6, ry + 1, l.w * T - 12, 4);
       }
 
       // everything with depth, sorted by the y of its base
