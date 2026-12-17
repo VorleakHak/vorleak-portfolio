@@ -56,7 +56,7 @@ const WORLD = {
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { url } from '../lib/utils';
-const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png'), emotes: url('/images/game/vorleak-emotes.png') } };
+const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png'), emotes: url('/images/game/vorleak-emotes.png'), garden: url('/images/game/vorleak-garden.png') } };
 const json = JSON.stringify(config).replace(/</g, '\\u003c');
 const counted = WORLD.landmarks.filter((l) => !l.placeholder);
 ---
@@ -71,7 +71,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   <div class="mw__stage">
     <div class="mw__screen">
     <canvas tabindex="0" role="application" aria-roledescription="game"
-      aria-label="Pixel map of Phnom Penh, Karuizawa and Boston. Use arrow keys or WASD to walk, and E or Space to inspect a glowing landmark. Every landmark is also listed below the map."></canvas>
+      aria-label="Pixel map of Phnom Penh, Karuizawa and Boston. Use arrow keys or WASD to walk, and E or Space to inspect a glowing landmark or dig in the garden. Every landmark is also listed below the map."></canvas>
 
     <p class="mw__say" role="status" aria-live="polite" hidden></p>
     <div class="mw__passport" role="group" aria-label="Passport">
@@ -131,7 +131,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   type P = { x: number; y: number };
   type Landmark = { id: string; region: string; kind: string; title: string; text: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type Region = { id: string; name: string; country: string; blurb: string; from: number; to: number };
-  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string; emotes: string } };
+  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string; emotes: string; garden: string } };
   type Rect = { kind: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type C2 = CanvasRenderingContext2D;
   type Tree = { x: number; y: number; type: string; v: number };
@@ -156,6 +156,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const lms = W.landmarks;
     const decor: Rect[] = [
       { kind: 'station', x: 22, y: 11, w: 2, h: 2 },
+      { kind: 'garden', x: 2, y: 7, w: 3, h: 2 },   // her little kitchen garden
       { kind: 'bench', x: 27, y: 14, w: 1, h: 1 },
       { kind: 'bench', x: 34, y: 16, w: 1, h: 1 },
     ];
@@ -612,6 +613,16 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
           box(c, X + 10, B - 16, 10, 9, '#b07a45'); px(c, '#6b4428', X + 10, B - 13, 10, 1); px(c, '#6b4428', X + 10, B - 10, 10, 1);
           break;
         }
+        case 'garden': { // raised wooden bed; the soil and plants are drawn live in drawAnim
+          shadow(c, m, B, Wd / 2 + 2, 4);
+          box(c, X + 1, Y + 1, Wd - 2, H - 2, '#8a5a36');
+          px(c, '#a8743f', X + 2, Y + 2, Wd - 4, 2); px(c, '#6b4428', X + 2, B - 6, Wd - 4, 4);
+          for (const [px2, py2] of [[X, Y], [X + Wd - 6, Y], [X, B - 7], [X + Wd - 6, B - 7]]) box(c, px2, py2 - 3, 6, 9, '#6b4428');
+          // little sign with a sprout
+          px(c, OL, X + Wd - 3, Y - 18, 3, 16); px(c, '#7a5032', X + Wd - 2, Y - 18, 1, 16);
+          box(c, X + Wd - 12, Y - 26, 20, 11, '#f5ead2'); px(c, '#4f9a3f', X + Wd - 3, Y - 23, 2, 6); px(c, '#79b04e', X + Wd - 7, Y - 23, 4, 2); px(c, '#79b04e', X + Wd - 1, Y - 25, 4, 2);
+          break;
+        }
         case 'station':
           box(c, X, Y + 46, Wd, 16, '#b8ae9c'); px(c, '#d4ccbc', X + 1, Y + 47, Wd - 2, 2); px(c, '#f2c14e', X + Wd - 4, Y + 47, 3, 14);
           box(c, X + 6, Y + 24, 46, 24, '#a06b3e'); for (let j = Y + 27; j < Y + 47; j += 3) px(c, '#875a33', X + 7, j, 44, 1);
@@ -661,6 +672,26 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     // moving bits drawn every frame on top of the cached art
     function drawAnim(c: C2, r: Rect, now: number) {
       const X = r.x * T, Y = r.y * T, Wd = r.w * T, m = X + Wd / 2;
+      if (r.kind === 'garden') plot.forEach((cell, i) => {
+        const cx = X + (i % r.w) * T, cy = Y + Math.floor(i / r.w) * T, st = stageOf(cell), mx = cx + 16, by = cy + 26;
+        const ix = Math.max(cx + 1, X + 5), iw = Math.min(cx + T - 1, X + Wd - 5) - ix; // 2px seam between beds
+        if (!st) { px(c, '#8a6040', ix, cy + 5, iw, 22); for (let k = 0; k < 4; k++) { const gx = ix + 3 + ((i * 7 + k * 6) % (iw - 4)), gy = cy + 8 + ((i * 5 + k * 9) % 15); px(c, '#6f8f45', gx, gy, 1, 3); px(c, '#8fb05a', gx + 1, gy - 1, 1, 3); } return; }
+        px(c, '#5e3c24', ix, cy + 5, iw, 22);
+        for (let k = cy + 8; k < cy + 26; k += 6) { px(c, '#4a2e1a', ix, k, iw, 2); px(c, '#7a5032', ix, k + 2, iw, 1); }
+        if (st === 1) { for (const dx of [-6, 0, 6]) px(c, '#e0c48a', mx + dx, cy + 16, 2, 2); return; }
+        if (st === 2) { px(c, '#3f7a2e', mx, by - 6, 1, 6); px(c, '#79b04e', mx - 3, by - 8, 3, 2); px(c, '#79b04e', mx + 1, by - 9, 3, 2); return; }
+        if (st === 3) { blob(c, [...ell(mx, by - 6, 6, 4)], '#5a9a3f', '#24481c'); px(c, '#86c060', mx - 3, by - 9, 3, 1); return; }
+        const crop = CROPS[cell.crop].name;
+        if (crop === 'lemongrass') { blob(c, [[mx - 1, by - 20, 2, 20], [mx - 5, by - 16, 2, 16], [mx + 3, by - 17, 2, 17], [mx - 8, by - 10, 2, 10], [mx + 6, by - 11, 2, 11]], '#9cc85a', '#3f6a24'); px(c, '#c9e08a', mx - 1, by - 20, 1, 8); }
+        else {
+          blob(c, [...ell(mx, by - 8, 9, 7)], crop === 'chili' ? '#3f8a3a' : '#4f9a3f', '#1f4a1c');
+          px(c, '#7cc25a', mx - 5, by - 13, 4, 2);
+          if (crop === 'chili') for (const [dx, dy] of [[-5, -6], [1, -9], [4, -4], [-1, -3]]) { px(c, '#d0302a', mx + dx, by + dy, 2, 4); px(c, '#ff6a4a', mx + dx, by + dy, 1, 1); }
+          if (crop === 'morning glory') for (const [dx, dy] of [[-6, -10], [3, -12], [5, -5]]) { px(c, '#d77ad0', mx + dx - 1, by + dy, 4, 3); px(c, '#fff', mx + dx, by + dy + 1, 1, 1); }
+          if (crop === 'basil') for (const [dx, dy] of [[-6, -13], [0, -15], [5, -12]]) px(c, '#8a4aa8', mx + dx, by + dy, 2, 3);
+        }
+        if (!RM && Math.floor(now / 400 + i) % 5 === 0) px(c, '#fff8c0', mx + 6, by - 18, 2, 2); // ready-to-harvest twinkle
+      });
       if (r.kind === 'onsen') for (let i = 0; i < 4; i++) px(c, '#a8e8e2', m - 34 + i * 18 + (RM ? 0 : Math.floor(now / 300 + i) % 4), Y + 52 + (i % 2) * 8, 8, 1);
       if (r.kind === 'common') {
         const s = RM ? 0 : Math.floor(now / 500) % 6;
@@ -708,6 +739,33 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     for (const r of [...lms, ...decor]) art.set(r, bake(r.w * T, r.h * T, (c) => drawRect(c, r), r.x * T, r.y * T));
     for (const t of trees) art.set(t, bake(T, T, (c) => drawTree(c, t), t.x * T, t.y * T));
     const blit = (c: C2, o: Rect | Tree) => c.drawImage(art.get(o)!, o.x * T - PADX, o.y * T - PADT);
+
+    // ───────────── Garden plot: dig, plant, wait, harvest ─────────────
+    const GARDEN = decor.find((d) => d.kind === 'garden')! as unknown as Landmark;
+    const CROPS = [
+      { name: 'chili', line: 'Fresh chilies for dinner!' },
+      { name: 'lemongrass', line: 'Lemongrass for samlor korko!' },
+      { name: 'morning glory', line: 'Trakuon! Stir-fry time.' },
+      { name: 'basil', line: 'Basil for num banh chok!' },
+    ];
+    const plot = Array.from({ length: GARDEN.w * GARDEN.h }, (_, i) => ({ planted: 0, crop: i % CROPS.length }));
+    const GROW_MS = 2500; // per growth stage: seeds → sprout → leafy → ready
+    const stageOf = (cell: { planted: number }) => (cell.planted ? Math.min(4, 1 + Math.floor((performance.now() - cell.planted) / GROW_MS)) : 0);
+    const HOE = { img: loadImg(W.sprites.garden), w: 96, h: 88, ax: 40, seq: [2, 1, 3, 4, 5, 4, 5], ms: 160 };
+    let hoe: { start: number; cell: number } | null = null, gardenPending = false;
+    const nearGarden = (p: P, dir: Dir) => adjacentTo(p, GARDEN) || inRect({ x: p.x + D[dir].x, y: p.y + D[dir].y }, GARDEN);
+    function startHoe() {
+      if (hoe) return;
+      let i = plot.findIndex((c) => !c.planted);
+      if (i < 0) i = plot.findIndex((c) => stageOf(c) === 4);
+      if (i < 0) { say('Still growing… patience!'); return; }
+      hoe = { start: performance.now(), cell: i }; emoteNow = null; wake();
+    }
+    function finishHoe() {
+      const cell = plot[hoe!.cell];
+      if (cell.planted && stageOf(cell) === 4) { say(CROPS[cell.crop].line); emote('cheer', 1600); cell.crop = (cell.crop + 1) % CROPS.length; }
+      cell.planted = performance.now(); hoe = null;
+    }
 
     // ───────────── State ─────────────
     const STORE = 'vh-passport-v1';
@@ -764,7 +822,8 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         S.t += dt / STEP_MS;
         if (S.t >= 1) { S.t = 1; S.moving = false; S.cur = { ...S.to }; S.otis = { ...S.oTo }; arrived(); }
       }
-      if (!S.moving && !cardOpen) {
+      if (hoe && performance.now() - hoe.start >= HOE.seq.length * HOE.ms) finishHoe();
+      if (!S.moving && !cardOpen && !hoe) {
         const d = S.held[S.held.length - 1];
         const ahead = (dir: Dir) => ({ x: S.cur.x + D[dir].x, y: S.cur.y + D[dir].y });
         if (d) {
@@ -777,6 +836,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
           else { S.path.shift(); if (!tryStep(dirTo(S.cur, n))) { S.path = []; S.pending = null; } }
         }
         else if (S.pending) { const l = S.pending; S.pending = null; marker = null; faceRect(l); openCard(l, canvas); }
+        else if (gardenPending) { gardenPending = false; marker = null; startHoe(); }
       }
     }
 
@@ -866,6 +926,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     function interact() {
       if (cardOpen) { closeCard(); return; }
       const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
+      if (!S.moving && !landmarkAt(f) && nearGarden(S.cur, S.dir)) { startHoe(); return; }
       const l = landmarkAt(f) ?? lms.find((x) => adjacentTo(S.cur, x));
       if (l && !S.moving) { faceRect(l); openCard(l, canvas); return; }
       if (Math.abs(S.otis.x - S.cur.x) + Math.abs(S.otis.y - S.cur.y) <= 1) { hearts.push({ x: S.otis.x * T + 16, y: S.otis.y * T + 4, at: performance.now() }); emote('heart'); }
@@ -896,6 +957,12 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       if (!p || p.y >= PLAY) return;
       closeCard(false);
       const start = S.moving ? S.to : S.cur;
+      gardenPending = false;
+      if (inRect(p, GARDEN)) {
+        const path = bfs(start, (q) => adjacentTo(q, GARDEN));
+        if (path) { S.path = path; S.pending = null; gardenPending = true; marker = null; }
+        return;
+      }
       const l = landmarkAt(p);
       if (l) {
         const path = bfs(start, (q) => adjacentTo(q, l));
@@ -972,13 +1039,13 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const sayEl = root.querySelector<HTMLElement>('.mw__say')!;
     const LINES = ['Whoa! Let’s not cross yet.', 'Nope. Train first.', 'Choo-choo has right of way.', 'Otis, sit. Stay.', 'I’ll wait for this one…', 'Pink train! Worth the wait.'];
     let sayUntil = 0, lineIdx = 0;
-    function say() {
+    function say(text?: string) {
       const now = performance.now();
-      if (now < sayUntil) return;
-      sayEl.textContent = LINES[lineIdx++ % LINES.length];
+      if (!text && now < sayUntil) return;
+      sayEl.textContent = text ?? LINES[lineIdx++ % LINES.length];
       sayEl.hidden = false;
       sayUntil = now + 2200;
-      emote('worried', 2200);
+      if (!text) emote('worried', 2200);
     }
     function placeSay(now: number, pX: number, pY: number) {
       if (sayEl.hidden) return;
@@ -1066,6 +1133,11 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         if (ready(HER)) {
           const fx = Math.round(pX * T) + 16, fy = Math.round(pY * T) + T - 2;
           shadow(c, fx, fy - 1, 12, 3, 0.25);
+          if (hoe && ready(HOE)) {
+            const col = HOE.seq[Math.min(HOE.seq.length - 1, Math.floor((now - hoe.start) / HOE.ms))];
+            c.drawImage(HOE.img, col * HOE.w, 0, HOE.w, HOE.h, fx - HOE.ax, fy - HOE.h, HOE.w, HOE.h);
+            return;
+          }
           if (emoteNow && now > emoteNow.until) emoteNow = null;
           const asleep = !S.moving && !cardOpen && now - idleSince > 9000;
           if (!S.moving && ready(EMO) && (emoteNow || asleep || S.dir === 'down')) {
@@ -1146,7 +1218,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         else { const X = marker.p.x * T, Y = marker.p.y * T; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.strokeRect(X + 7, Y + 7, 18, 18); }
       }
       // "!" bubble when something can be inspected
-      const canInspect = !cardOpen && !S.moving && (landmarkAt({ x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y }) || lms.some((x) => adjacentTo(S.cur, x)));
+      const canInspect = !cardOpen && !S.moving && (landmarkAt({ x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y }) || lms.some((x) => adjacentTo(S.cur, x)) || nearGarden(S.cur, S.dir));
       if (canInspect && !couldInspect) emote('wow', 900);
       couldInspect = !!canInspect;
       if (canInspect && !emoteNow) {
