@@ -56,7 +56,7 @@ const WORLD = {
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { url } from '../lib/utils';
-const config = { ...WORLD, contactHref: url(WORLD.contactHref) };
+const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png') } };
 const json = JSON.stringify(config).replace(/</g, '\\u003c');
 const counted = WORLD.landmarks.filter((l) => !l.placeholder);
 ---
@@ -131,7 +131,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   type P = { x: number; y: number };
   type Landmark = { id: string; region: string; kind: string; title: string; text: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type Region = { id: string; name: string; country: string; blurb: string; from: number; to: number };
-  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[] };
+  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string } };
   type Rect = { kind: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type C2 = CanvasRenderingContext2D;
   type Tree = { x: number; y: number; type: string; v: number };
@@ -395,6 +395,16 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const OTIS_PAL: Record<string, string> = { k: '#2a2220', t: '#c07a3e', d: '#3a2e2a', w: '#f5efe4', e: '#111' };
     const OTIS_A = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', '.k......kttwwwkk', 'kdk....kdttwwk..', '.kdkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '..kwk.kwk.kwk...', '..kk..kk..kk....'];
     const OTIS_B = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', 'k.......kttwwwkk', '.kdk...kdttwwk..', '..dkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '.kwk..kwk..kwk..', '.kk...kk...kk...'];
+    // Sprite sheets: 4 walk frames per row; rows = down, up, right (left is mirrored)
+    const loadImg = (src: string) => { const im = new Image(); im.src = src; return im; };
+    const HER = { img: loadImg(W.sprites.her), w: 48, h: 68 }, DOG = { img: loadImg(W.sprites.otis), w: 44, h: 36 };
+    const ready = (s: { img: HTMLImageElement }) => s.img.complete && s.img.naturalWidth > 0;
+    const rowOf = (d: Dir) => (d === 'down' ? 0 : d === 'up' ? 1 : 2);
+    function drawFrame(sh: typeof HER, d: Dir, col: number, x: number, y: number) {
+      const sx = col * sh.w, sy = rowOf(d) * sh.h;
+      if (d === 'left') { ctx.save(); ctx.translate(x + sh.w, y); ctx.scale(-1, 1); ctx.drawImage(sh.img, sx, sy, sh.w, sh.h, 0, 0, sh.w, sh.h); ctx.restore(); }
+      else ctx.drawImage(sh.img, sx, sy, sh.w, sh.h, x, y, sh.w, sh.h);
+    }
     function sprite(rows: string[], pal: Record<string, string>, x: number, y: number, flip = false, s = 2) {
       rows.forEach((row, j) => { for (let i = 0; i < 16; i++) { const ch = row[flip ? 15 - i : i]; if (ch && ch !== '.' && pal[ch]) px(ctx, pal[ch], x + i * s, y + j * s, s, s); } });
     }
@@ -963,7 +973,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       if (sayEl.hidden) return;
       if (now > sayUntil) { sayEl.hidden = true; return; }
       sayEl.style.left = `${((pX * T + T / 2 - Math.round(cam.x)) / VW) * 100}%`;
-      sayEl.style.top = `${((pY * T + T - 54 - Math.round(cam.y)) / VH) * 100}%`;
+      sayEl.style.top = `${((pY * T + T - 74 - Math.round(cam.y)) / VH) * 100}%`;
     }
 
     // ───────────── Render ─────────────
@@ -1013,12 +1023,23 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       for (const t of trees) if (onScreen(t.x * T - 32, t.y * T - 48, T + 64, T + 56)) objs.push({ y: (t.y + 1) * T, draw: () => blit(c, t) });
       for (const r of [...lms, ...decor]) if (onScreen(r.x * T - PADX, r.y * T - PADT, r.w * T + PADX * 2, r.h * T + PADT)) objs.push({ y: (r.y + r.h) * T, draw: () => { blit(c, r); drawAnim(c, r, now); } });
       const step = S.moving && Math.floor(now / 120) % 2 === 1;
+      const walkCol = S.moving ? Math.floor(now / 130) % 4 : 1; // frame 1 = standing
       objs.push({ y: (oY + 1) * T - 0.5, draw: () => {
+        if (ready(DOG)) {
+          shadow(c, Math.round(oX * T) + 16, Math.round(oY * T) + T - 3, 12, 3, 0.2);
+          drawFrame(DOG, S.oDir, walkCol, Math.round(oX * T) + 16 - DOG.w / 2, Math.round(oY * T) + T - 2 - DOG.h);
+          return;
+        }
         const X = Math.round(oX * T), Y = Math.round(oY * T) + T - 25;
         shadow(c, X + 16, Y + 23, 11, 3, 0.2);
         sprite(step ? OTIS_B : OTIS_A, OTIS_PAL, X, Y, S.oDir === 'left');
       } });
       objs.push({ y: (pY + 1) * T, draw: () => {
+        if (ready(HER)) {
+          shadow(c, Math.round(pX * T) + 16, Math.round(pY * T) + T - 3, 12, 3, 0.25);
+          drawFrame(HER, S.dir, walkCol, Math.round(pX * T) + 16 - HER.w / 2, Math.round(pY * T) + T - 2 - HER.h);
+          return;
+        }
         const X = Math.round(pX * T), Y = Math.round(pY * T) + T - 49;
         shadow(c, X + 16, Y + 47, 10, 3, 0.25);
         const head = S.dir === 'up' ? HEAD_BACK : S.dir === 'down' ? HEAD_FRONT : HEAD_SIDE;
@@ -1105,7 +1126,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       if (!cardOpen && !S.moving) {
         const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
         if (landmarkAt(f) || lms.some((x) => adjacentTo(S.cur, x))) {
-          const X = Math.round(pX * T) + 8, Y = Math.round(pY * T) + T - 74 + (RM ? 0 : Math.round(Math.sin(now / 200) * 2));
+          const X = Math.round(pX * T) + 8, Y = Math.round(pY * T) + T - 94 + (RM ? 0 : Math.round(Math.sin(now / 200) * 2));
           box(c, X, Y, 16, 18, '#fff'); px(c, '#c8463a', X + 6, Y + 3, 4, 9); px(c, '#c8463a', X + 6, Y + 13, 4, 3);
         }
       }
