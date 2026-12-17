@@ -97,7 +97,7 @@ export const hero = {
   headline: 'I turn how people think into',
   headlineEndings: ['products they love to use.', 'interfaces that feel effortless.', 'brands they remember.'],
   /** One-line welcome on the home page (the full bio lives on the About page) */
-  intro: "Welcome in! I'm a Tufts junior in Human Factors Psychology (HCI). I talk to the people I'm designing for, sketch in Figma, then build it so they can try it.",
+  intro: "Welcome in! I'm a Tufts junior in Human Factors Psychology (HCI), designing for the people on the other side of the screen: understand them, imagine what's possible, then build it.",
   /** Shown right under the headline */
   focus: ['Product design', 'UX', 'Marketing & brand'],
   subhead: [
@@ -144,7 +144,7 @@ export const home = {
 
 export const about = {
   paragraphs: [
-    "I'm a junior at Tufts studying Human Factors Psychology (HCI), and I care about design that makes a real difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S., and moving between them taught me that what feels intuitive depends on who's using it. So I start by talking to people: front desk staff at a nonprofit, players of my memory game. Then I sketch in Figma and build in HTML, CSS and JavaScript, so people can react to something real.",
+    "I'm a junior at Tufts studying Human Factors Psychology (HCI), and I care about design that makes a real difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S., and moving between them taught me that what feels intuitive depends on who's using it. That's why I start with the people, whether I'm designing an intake kiosk for a nonprofit or shaping how a brand shows up for its customers. To me, good design and good marketing do the same thing: make people feel understood.",
   ],
   headshot: {
     src: '/images/headshot.jpg',
