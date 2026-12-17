@@ -1,0 +1,206 @@
+---
+// "Side quests": photos pinned to a wall. Drag them around (mouse), click or tap
+// to flip a photo over and read its quest log. Content: content.ts → sideQuests.
+import { sideQuests } from '../content';
+import { url, publicFileExists } from '../lib/utils';
+const quests = sideQuests.filter((q) => publicFileExists(q.src));
+// Where each photo starts on the wall (desktop): left %, top px, tilt
+const spots: [number, number, number][] = [
+  [2, 24, -6], [26, 0, 4], [50, 34, -3], [74, 8, 5],
+  [6, 392, 3], [30, 420, -5], [54, 380, 4], [77, 412, -4],
+];
+const tacks = ['var(--coral)', 'var(--teal)', 'var(--ochre)', '#1f4e79'];
+---
+{quests.length > 0 && (
+  <div class="quests">
+    <div class="quests__bar">
+      <p class="quests__how"><span class="quests__how-mouse">Drag them around · click one to flip it</span><span class="quests__how-touch">Tap a photo to flip it</span></p>
+      <button type="button" class="btn quests__shuffle">Shuffle the wall <span aria-hidden="true">↻</span></button>
+    </div>
+
+    <ul class="board" aria-label="Side quests">
+      {quests.map((q, i) => {
+        const [x, y, r] = spots[i % spots.length];
+        return (
+          <li class="pin" style={`--x:${x}%; --y:${y}px; --r:${r}deg; --tack:${tacks[i % tacks.length]}`}>
+            {i % 3 === 1 ? <span class="pin__tape" aria-hidden="true"></span> : <span class="pin__tack" aria-hidden="true"></span>}
+            <button type="button" class="pin__card" aria-pressed="false">
+              <span class="pin__inner">
+                <span class="pin__front">
+                  <img src={url(q.src)} alt={q.alt} loading="lazy" decoding="async" style={q.focus ? `object-position:${q.focus}` : undefined} draggable="false" />
+                  <span class="pin__cap">{q.caption}</span>
+                </span>
+                <span class="pin__back">
+                  <span class="pin__no">Side quest #{String(i + 1).padStart(2, '0')}</span>
+                  <span class="pin__quest">{q.quest}</span>
+                  <span class="pin__row"><span class="pin__k">Where</span> {q.where}</span>
+                  <span class="pin__row"><span class="pin__k">Reward</span> {q.reward}</span>
+                  <span class="pin__done">✓ Complete</span>
+                </span>
+              </span>
+              <span class="visually-hidden"> (flip card)</span>
+            </button>
+            {q.link && <a class="pin__link" href={url(q.link.href)}>{q.link.label} <span aria-hidden="true">→</span></a>}
+          </li>
+        );
+      })}
+    </ul>
+    <p class="quests__more" aria-hidden="true">more side quests loading…</p>
+  </div>
+)}
+
+<script>
+  const root = document.querySelector<HTMLElement>('.quests');
+  if (root) {
+    const board = root.querySelector<HTMLElement>('.board')!;
+    const pins = [...board.querySelectorAll<HTMLElement>('.pin')];
+    const free = () => matchMedia('(min-width: 900px)').matches;
+    let z = 10;
+
+    // Flip on click (unless that click ended a drag)
+    pins.forEach((pin) => {
+      const card = pin.querySelector<HTMLButtonElement>('.pin__card')!;
+      card.addEventListener('click', () => {
+        if (pin.dataset.dragged === '1') { pin.dataset.dragged = ''; return; }
+        card.setAttribute('aria-pressed', String(card.getAttribute('aria-pressed') !== 'true'));
+        pin.style.zIndex = String(++z);
+      });
+    });
+
+    // Drag with mouse or pen on the free-form wall
+    pins.forEach((pin) => {
+      let sx = 0, sy = 0, ox = 0, oy = 0, moving = false, id = -1;
+      let lim = { l: 0, r: 0, t: 0, b: 0 };
+      const num = (k: string) => parseFloat(pin.style.getPropertyValue(k) || '0');
+      pin.addEventListener('pointerdown', (e) => {
+        if (!free() || e.pointerType === 'touch' || e.button !== 0) return;
+        if ((e.target as Element).closest('a')) return;
+        id = e.pointerId; sx = e.clientX; sy = e.clientY; moving = false;
+        ox = num('--dx'); oy = num('--dy');
+        // how far this photo can travel before leaving the board
+        const bd = board.getBoundingClientRect(), p = pin.getBoundingClientRect();
+        lim = { l: bd.left - p.left, r: bd.right - p.right, t: bd.top - p.top + 12, b: bd.bottom - p.bottom };
+      });
+      pin.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== id) return;
+        const dx = Math.min(lim.r, Math.max(lim.l, e.clientX - sx));
+        const dy = Math.min(lim.b, Math.max(lim.t, e.clientY - sy));
+        if (!moving && Math.hypot(e.clientX - sx, e.clientY - sy) < 5) return;
+        if (!moving) { moving = true; pin.setPointerCapture(id); pin.classList.add('is-dragging'); pin.style.zIndex = String(++z); }
+        pin.style.setProperty('--dx', `${ox + dx}px`); pin.style.setProperty('--dy', `${oy + dy}px`);
+      });
+      const end = (e: PointerEvent) => {
+        if (e.pointerId !== id) return;
+        id = -1;
+        if (moving) { pin.dataset.dragged = '1'; pin.classList.remove('is-dragging'); pin.style.setProperty('--wiggle', `${(Math.random() * 8 - 4).toFixed(1)}deg`); }
+      };
+      pin.addEventListener('pointerup', end); pin.addEventListener('pointercancel', end);
+    });
+
+    // Shuffle: new spots and tilts for everyone
+    root.querySelector('.quests__shuffle')!.addEventListener('click', () => {
+      const wide = free();
+      pins.forEach((pin) => {
+        pin.querySelector('.pin__card')!.setAttribute('aria-pressed', 'false');
+        pin.style.setProperty('--wiggle', `${(Math.random() * 14 - 7).toFixed(1)}deg`);
+        pin.style.setProperty('--dx', wide ? `${Math.round(Math.random() * 120 - 60)}px` : '0px');
+        pin.style.setProperty('--dy', wide ? `${Math.round(Math.random() * 80 - 40)}px` : '0px');
+        pin.style.zIndex = String(++z);
+      });
+    });
+  }
+</script>
+
+<style>
+  .quests { position: relative; margin-bottom: 3rem; }
+  .quests__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+  .quests__how { margin: 0; font: 600 1.5rem 'Caveat', cursive; color: var(--coral-deep); }
+  .quests__how-touch { display: none; }
+  @media (hover: none) { .quests__how-mouse { display: none; } .quests__how-touch { display: inline; } }
+  .quests__more { margin: 0.5rem 0 0; text-align: right; font: 600 1.25rem 'Caveat', cursive; color: var(--muted); }
+
+  .board {
+    position: relative; list-style: none; margin: 0; padding: 1.5rem;
+    border: 1px solid var(--hair); border-radius: 14px;
+    background-color: #fbfaf6;
+    background-image:
+      linear-gradient(rgba(31, 78, 121, 0.09) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(31, 78, 121, 0.09) 1px, transparent 1px);
+    background-size: 44px 44px;
+    box-shadow: inset 0 2px 12px rgba(29, 43, 52, 0.06);
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1rem; align-items: start;
+  }
+  @media (min-width: 640px) and (max-width: 899px) { .board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .pin {
+    position: relative;
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(calc(var(--r) * 0.6 + var(--wiggle, 0deg)));
+    transition: transform 0.45s var(--ease);
+  }
+  @media (min-width: 900px) {
+    .board { display: block; height: 790px; padding: 0; }
+    .pin { position: absolute; left: var(--x); top: calc(var(--y) + 30px); width: clamp(190px, 19%, 236px); transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(calc(var(--r) + var(--wiggle, 0deg))); }
+    .pin.is-dragging { transition: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(0deg) scale(1.05); cursor: grabbing; }
+    .pin.is-dragging .pin__front, .pin.is-dragging .pin__back { box-shadow: 0 24px 40px rgba(29, 43, 52, 0.28); }
+    .pin__card { cursor: grab; }
+  }
+
+  .pin__tack {
+    position: absolute; z-index: 3; top: -9px; left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.7) 0 3px, transparent 4px), var(--tack);
+    box-shadow: 0 3px 4px rgba(0, 0, 0, 0.25);
+  }
+  .pin__tape {
+    position: absolute; z-index: 3; top: -12px; left: 50%; width: 86px; height: 26px; margin-left: -43px;
+    background: rgba(235, 199, 102, 0.75); transform: rotate(-4deg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    clip-path: polygon(3% 0, 97% 4%, 100% 100%, 0 96%);
+  }
+
+  .pin__card { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; perspective: 1200px; -webkit-tap-highlight-color: transparent; }
+  .pin__card:focus-visible { outline: 3px solid var(--ochre); outline-offset: 6px; border-radius: 4px; }
+  .pin__inner { position: relative; display: block; transform-style: preserve-3d; transition: transform 0.6s var(--ease); }
+  .pin__card[aria-pressed='true'] .pin__inner { transform: rotateY(180deg); }
+  @media (prefers-reduced-motion: reduce) { .pin__inner { transition: none; } .pin { transition: none; } }
+  .pin__front, .pin__back {
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: #fff; padding: 0.55rem 0.55rem 0.4rem;
+    box-shadow: 0 10px 22px rgba(29, 43, 52, 0.16), 0 2px 4px rgba(29, 43, 52, 0.1);
+    transition: box-shadow 0.3s var(--ease);
+  }
+  .pin:hover .pin__front { box-shadow: 0 16px 30px rgba(29, 43, 52, 0.22); }
+  .pin__front { display: block; }
+  .pin__front img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--muted-bg); user-select: none; -webkit-user-drag: none; }
+  .pin__cap { display: block; padding: 0.4rem 0.1rem 0.1rem; text-align: center; font: 600 1.3rem/1.1 'Caveat', cursive; color: var(--ink); }
+
+  .pin__back {
+    position: absolute; inset: 0; overflow: hidden;
+    transform: rotateY(180deg);
+    display: flex; flex-direction: column; gap: 0.45rem;
+    padding: 1rem 0.9rem;
+    background: #fff8e6;
+    background-image: repeating-linear-gradient(#fff8e6 0 23px, rgba(31, 78, 121, 0.12) 23px 24px);
+  }
+  .pin__no { font: 500 0.62rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--coral-deep); }
+  .pin__quest { font: 600 1.35rem/1.08 'Caveat', cursive; color: var(--ink); }
+  .pin__row { font-size: 0.8rem; line-height: 1.35; color: var(--ink-2); }
+  .pin__k { display: block; font: 500 0.6rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #1f4e79; }
+  .pin__done {
+    align-self: flex-start; margin-top: auto; padding: 0.1rem 0.55rem; border: 2px solid var(--teal); border-radius: 6px;
+    font: 600 0.72rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); transform: rotate(-4deg);
+  }
+  .pin__link {
+    display: inline-block; margin-top: 0.6rem; padding: 0.15rem 0.6rem; border-radius: 999px;
+    background: var(--ink); color: var(--bg); font-size: 0.8rem; font-weight: 600; text-decoration: none;
+  }
+  .pin__link:hover { color: var(--bg); background: var(--coral-deep); }
+  @media (max-width: 639px) {
+    .pin__back { padding: 0.7rem 0.6rem; gap: 0.3rem; }
+    .pin__quest { font-size: 1.08rem; }
+    .pin__row { font-size: 0.7rem; line-height: 1.3; }
+    .pin__done { display: none; }
+    .pin__cap { font-size: 1.1rem; }
+    .pin__front img { aspect-ratio: 4 / 5; }
+    .pin__back { overflow-y: auto; }
+  }
+</style>

@@ -1,8 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Media from '../components/Media.astro';
-import OffClock from '../components/OffClock.astro';
-import BadgeWall from '../components/BadgeWall.astro';
+import SideQuests from '../components/SideQuests.astro';
 import { site, home, about } from '../content';
 import { url, emph } from '../lib/utils';
 const homeUrl = url('/').replace(/\/?$/, '/');
@@ -32,8 +31,7 @@ const homeUrl = url('/').replace(/\/?$/, '/');
         <p class="eyebrow eyebrow--teal">{home.me.lead}</p>
         <h2 id="clock-title" set:html={emph(home.me.heading)} />
       </div>
-      <BadgeWall />
-      <OffClock />
+      <SideQuests />
 
       <div class="about-cta">
         <a class="btn btn--primary" href={`${homeUrl}#work`}>See my work <span class="arrow" aria-hidden="true">→</span></a>

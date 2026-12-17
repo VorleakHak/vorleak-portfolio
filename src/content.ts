@@ -125,8 +125,8 @@ export const home = {
   me: {
     eyebrow: 'About',
     title: 'Get to *know me*',
-    heading: 'Off the *clock*',
-    lead: 'What I love when I’m not designing.',
+    heading: 'Side *quests*',
+    lead: 'Things I’ve done when I’m not designing',
   },
   journey: {
     eyebrow: 'Experience',
@@ -1116,19 +1116,24 @@ export const contact = {
   line: 'Open to product design, UX, and marketing internships for Summer 2027.',
 };
 
-// ---------- Member-card wall (About page) ----------
-// Each card hangs from a lanyard. Swap in personal photos: drop files in /public/images/me/
-// and update src + the fields. Keep values short (they're handwritten on the card).
-export type Badge = {
+// ---------- Side quests (About page pinboard) ----------
+// Each photo is pinned to the wall; click/tap flips it to the quest log on the back.
+export type SideQuest = {
   src: string; alt: string;
-  title: [string, string];          // big two-line header, e.g. ['MEMBER', 'CARD']
-  club: string;                     // small line under the header
-  fields: [string, string][];       // up to 3 [label, value] pairs
+  caption: string;          // handwritten under the photo
+  quest: string;            // quest name on the back
+  where: string;
+  reward: string;           // a fun one-liner
+  focus?: string;           // CSS object-position for the square crop
+  link?: { label: string; href: string };
 };
-export const badges: Badge[] = [
-  { src: '/images/headshot.jpg', alt: 'Vorleak smiling outdoors in front of palm trees', title: ['MEMBER', 'CARD'], club: 'Vorleak Hak · off the clock', fields: [['Name', 'Vorleak'], ['Club', 'Tufts ’28'], ['Speaks', '4 languages']] },
-  { src: '/images/la-colaborativa/team-session.jpg', alt: 'Working session with La Colaborativa staff and the project team', title: ['TEAM', 'PASS'], club: 'La Colaborativa × Tufts', fields: [['Role', 'Project lead'], ['Club', 'Chelsea, MA'], ['Since', 'Jan 2026']] },
-  { src: '/images/la-colaborativa/kiosk-photo.png', alt: 'The intake kiosk on its stand', title: ['LAUNCH', 'CREW'], club: 'Bilingual intake kiosk', fields: [['Status', 'Live!'], ['Where', 'Front desk'], ['Since', 'June 2026']] },
-  { src: '/images/expressit/team.jpg', alt: 'Selfie with the ExpressIt project team and client', title: ['ALL', 'ACCESS'], club: 'ExpressIt marketing team', fields: [['Role', 'Co-captain'], ['Club', 'Boston'], ['Since', 'Fall 2026']] },
-  { src: '/images/owl-head/cover.jpg', alt: 'VR headset and controllers on a table', title: ['LAB', 'PASS'], club: 'Tufts IDEA Lab', fields: [['Role', 'UX research'], ['Club', 'Owl Head'], ['Since', 'Jan 2026']] },
+export const sideQuests: SideQuest[] = [
+  { src: '/images/me/kous-troloak.jpg', alt: 'Vorleak at 12, kneeling on stage in a green traditional Khmer outfit, holding coconut shells', caption: 'Kous troloak, age 12', quest: 'Perform kous troloak, a traditional Khmer coconut dance', where: 'On stage, age 12', reward: 'Rhythm, nerves of steel, zero cracked coconuts', focus: '50% 62%' },
+  { src: '/images/me/kimono.jpg', alt: 'Vorleak in a white and pink floral kimono, making a peace sign on a red bridge over a pond', caption: 'Kimono day ✌️', quest: 'Wear a kimono in Japan', where: 'Japan', reward: 'Peace sign: mandatory', focus: '72% 50%' },
+  { src: '/images/me/greatest-showman.jpg', alt: 'Vorleak singing into a microphone on stage under orange light, in a vest and tie', caption: 'Me as Hugh Jackman', quest: 'Play Hugh Jackman in “The Other Side” from The Greatest Showman', where: 'On stage', reward: 'Standing on a table, fully in character', focus: '50% 38%' },
+  { src: '/images/me/snow-monkeys.jpg', alt: 'Vorleak laughing with her best friend Rosalie in front of a hot spring full of snow monkeys', caption: 'Snow monkeys w/ Rosalie', quest: 'See the snow monkeys soak in a hot spring with my best friend Rosalie', where: 'Nagano, Japan', reward: 'Laughed so hard I couldn’t look at the camera', focus: '50% 72%' },
+  { src: '/images/me/ski-instructors.jpg', alt: 'Vorleak and her friend Shanida in matching orange ski-instructor jackets, taking a selfie on a sunny path', caption: 'Ski instructors era', quest: 'Become a ski instructor in Karuizawa with my friend Shanida', where: 'Karuizawa, Japan', reward: 'Matching orange jackets (very visible on the slopes)', focus: '45% 40%' },
+  { src: '/images/me/otis.jpg', alt: 'Otis, a fluffy orange and white English Shepherd, lying in the grass with a yellow duck toy', caption: 'Otis + his favorite toy', quest: 'Give Otis his favorite toy', where: 'The backyard', reward: 'The toy survived 2 seconds. Worth it.', focus: '50% 38%', link: { label: 'Otis is in my game too', href: '/play' } },
+  { src: '/images/me/oysters.jpg', alt: 'A huge round platter of raw oysters on ice with lemon and sauces', caption: '80 oysters. One go.', quest: 'Eat 80 oysters in one sitting', where: 'Waypoint, Cambridge (10/10 recommend!)', reward: 'Bragging rights, forever', focus: '50% 50%' },
+  { src: '/images/me/chicken.jpg', alt: 'Vorleak in a green rain poncho, smiling and holding a chicken while a friend claps', caption: 'Chicken whisperer', quest: 'Hold a chicken during my civic semester', where: 'Thailand', reward: 'One very calm chicken and a round of applause', focus: '45% 45%' },
 ];
