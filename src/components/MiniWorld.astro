@@ -4,7 +4,8 @@
 //
 //  ✏️  EDIT EVERYTHING HERE. Titles, text and positions all live in WORLD.
 //
-//  The map is 36 × 20 tiles. Rows 0–17 are the world; rows 18–19 hold the passport.
+//  The map is 36 × 18 tiles, drawn in a 3/4 (Stardew-style) view. The camera follows
+//  her around, so only part of the map is on screen at once.
 //    Columns  0–11  Phnom Penh
 //    Column   12    river + wooden bridge
 //    Columns 13–23  Karuizawa
@@ -131,20 +132,24 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   type Landmark = { id: string; region: string; kind: string; title: string; text: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type Region = { id: string; name: string; country: string; blurb: string; from: number; to: number };
   type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[] };
-  type Rect = { kind: string; x: number; y: number; w: number; h: number };
+  type Rect = { kind: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
+  type C2 = CanvasRenderingContext2D;
+  type Tree = { x: number; y: number; type: string; v: number };
 
   const root = document.querySelector<HTMLElement>('.mw');
   if (root) init(root);
 
   function init(root: HTMLElement) {
     const W: World = JSON.parse(root.querySelector('script[type="application/json"]')!.textContent || '{}');
-    const COLS = 36, ROWS = 20, PLAY = 18, T = 16, PATH_Y = 10, STEP_MS = 150;
+    // T = pixels per tile. The camera shows VW × VH canvas pixels; HUD = passport bar at the bottom.
+    const COLS = 36, PLAY = 18, T = 32, PATH_Y = 10, STEP_MS = 160;
+    const VW = 768, VH = 432, HUD = 44, WW = COLS * T, WH = PLAY * T;
     const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const D: Record<Dir, P> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
     const canvas = root.querySelector('canvas')!;
     const ctx = canvas.getContext('2d')!;
-    canvas.width = COLS * T; canvas.height = ROWS * T;
+    canvas.width = VW; canvas.height = VH;
 
     // ───────────── World layout ─────────────
     const regionOf = (x: number) => W.regions.find((r) => x >= r.from && x <= r.to)?.id ?? null;
@@ -155,12 +160,11 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       { kind: 'bench', x: 34, y: 16, w: 1, h: 1 },
     ];
     const grid: string[][] = [];
-    for (let y = 0; y < ROWS; y++) {
+    for (let y = 0; y < PLAY; y++) {
       const row: string[] = [];
       for (let x = 0; x < COLS; x++) {
         let t: string;
-        if (y >= PLAY) t = 'F';
-        else if (x === 12) t = 'W';
+        if (x === 12) t = 'W';
         else if (x === 24) t = 'L';
         else { const r = regionOf(x); t = r === 'pp' ? 'T' : r === 'kz' ? 'M' : 'G'; }
         row.push(t);
@@ -190,13 +194,13 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
 
     const inRect = (p: P, r: Rect | Landmark) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
-    const solid: boolean[][] = grid.map((row) => row.map((t) => t === 'W' || t === 'V' || t === 'L' || t === 'F'));
+    const solid: boolean[][] = grid.map((row) => row.map((t) => t === 'W' || t === 'V' || t === 'L'));
     for (const r of [...lms, ...decor]) for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) if (solid[j]) solid[j][i] = true;
 
     // trees, scattered with a fixed seed so the map is the same every visit
     let seed = 20261217;
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const trees: { x: number; y: number; type: string; v: number }[] = [];
+    const trees: Tree[] = [];
     const nearPath = (x: number, y: number) => { for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if ('SRBX'.includes(grid[j]?.[i] ?? '')) return true; return false; };
     const nearThing = (x: number, y: number) => [...lms, ...decor].some((r) => x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h);
     for (let y = 0; y < PLAY; y++) for (let x = 0; x < COLS; x++) {
@@ -232,78 +236,149 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
 
     // ───────────── Drawing helpers ─────────────
-    const px = (c: CanvasRenderingContext2D, col: string, x: number, y: number, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    const OL = '#2b1d17'; // the dark outline every object gets
+    const px = (c: C2, col: string, x: number, y: number, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     const hash = (x: number, y: number, s = 0) => (((x * 73856093) ^ (y * 19349663) ^ (s * 83492791)) >>> 0);
+    type R4 = [number, number, number, number];
+    // A filled shape made of rects, with a 1px outline around the whole silhouette.
+    function blob(c: C2, rects: R4[], fillCol: string, ol = OL) {
+      c.fillStyle = ol; for (const [x, y, w, h] of rects) c.fillRect(Math.round(x) - 1, Math.round(y) - 1, Math.round(w) + 2, Math.round(h) + 2);
+      c.fillStyle = fillCol; for (const [x, y, w, h] of rects) c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+    const box = (c: C2, x: number, y: number, w: number, h: number, col: string, ol = OL) => blob(c, [[x, y, w, h]], col, ol);
+    // pixel ellipse as rows
+    const ell = (cx: number, cy: number, rx: number, ry: number): R4[] => {
+      const out: R4[] = [];
+      for (let dy = -ry; dy <= ry; dy++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry + 0.5)))); if (hw > 0) out.push([cx - hw, cy + dy, hw * 2, 1]); }
+      return out;
+    };
+    const shadow = (c: C2, cx: number, cy: number, rx: number, ry: number, a = 0.22) => { c.fillStyle = `rgba(40,25,10,${a})`; for (const [x, y, w, h] of ell(cx, cy, rx, ry)) c.fillRect(Math.round(x), Math.round(y), w, h); };
+    const shade = (c: C2, x: number, y: number, w: number, h: number, a = 0.18) => { c.fillStyle = `rgba(60,30,10,${a})`; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    function glyphs(c: C2, text: string, x: number, y: number, col: string, s = 1) {
+      const F: Record<string, string[]> = {
+        U: ['X.X', 'X.X', 'X.X', 'X.X', 'XXX'], W: ['X...X', 'X...X', 'X.X.X', 'X.X.X', '.X.X.'], C: ['XXX', 'X..', 'X..', 'X..', 'XXX'],
+        '?': ['XXX', '..X', '.XX', '...', '.X.'],
+      };
+      for (const ch of text) { const g = F[ch]; g.forEach((row, j) => [...row].forEach((v, i) => v === 'X' && px(c, col, x + i * s, y + j * s, s, s))); x += (g[0].length + 1) * s; }
+    }
 
-    function drawTile(c: CanvasRenderingContext2D, t: string, x: number, y: number) {
+    // ───────────── Ground tiles (32 × 32) ─────────────
+    const isWater = (t: string | undefined) => t === 'W' || t === 'V';
+    function drawTile(c: C2, t: string, x: number, y: number) {
       const X = x * T, Y = y * T, h = hash(x, y);
-      const dots = (col: string, n: number, s: number, w = 1, hh = 1) => { for (let i = 0; i < n; i++) { const v = hash(x, y, s + i); px(c, col, X + (v % 15), Y + ((v >> 5) % 15), w, hh); } };
+      const rx = (s: number) => hash(x, y, s) % 30 + 1, ry = (s: number) => (hash(x, y, s) >> 6) % 30 + 1;
+      const dots = (col: string, n: number, s: number, w = 1, hh = 1) => { for (let i = 0; i < n; i++) px(c, col, X + rx(s + i), Y + ry(s + i), w, hh); };
+      const tufts = (dark: string, light: string, n: number, s: number) => {
+        for (let i = 0; i < n; i++) { const tx = X + rx(s + i), ty = Y + ry(s + i); px(c, dark, tx, ty, 1, 3); px(c, dark, tx + 2, ty + 1, 1, 2); px(c, light, tx + 1, ty - 1, 1, 3); }
+      };
       switch (t) {
-        case 'T': px(c, '#c9764b', X, Y, T, T); dots('#b8653d', 5, 1); dots('#dc8c5e', 3, 9); break;
-        case 'M': px(c, '#557f4b', X, Y, T, T); dots('#46703f', 5, 1, 1, 2); dots('#6a9459', 3, 9); break;
-        case 'G': px(c, '#8fa35a', X, Y, T, T); dots('#7d9150', 4, 1, 1, 2); if (h % 3 === 0) dots('#d9662b', 1, 7, 2, 1); if (h % 4 === 0) dots('#e0a32e', 1, 5, 2, 1); break;
-        case 'Q': px(c, x % 2 ? '#88b962' : '#7fb05a', X, Y, T, T); dots('#6f9e4e', 2, 3); break;
+        case 'T':
+          px(c, '#c97a4c', X, Y, T, T); dots('#b8693f', 10, 1, 2, 1); dots('#dc9563', 6, 20, 2, 1);
+          if (h % 5 === 0) tufts('#8f8a44', '#b5ae5c', 2, 40);
+          if (h % 11 === 0) { px(c, '#9a8a78', X + rx(50), Y + ry(50), 4, 3); px(c, '#c2b4a2', X + rx(50), Y + ry(50), 3, 1); }
+          break;
+        case 'M':
+          px(c, '#5b8a4e', X, Y, T, T); dots('#527e46', 8, 1, 3, 2); tufts('#456f3b', '#79a862', 5, 20);
+          if (h % 7 === 0) { const fx = X + rx(60), fy = Y + ry(60); px(c, '#f4f0ff', fx, fy, 2, 2); px(c, '#f2c14e', fx, fy, 1, 1); }
+          if (h % 9 === 0) { const fx = X + rx(61), fy = Y + ry(61); px(c, '#b9a3e3', fx, fy, 2, 2); }
+          break;
+        case 'G':
+          px(c, '#93a85e', X, Y, T, T); dots('#86995a', 8, 1, 3, 2); tufts('#7a8f4e', '#abbf72', 4, 20);
+          if (h % 3 === 0) { px(c, '#d9662b', X + rx(70), Y + ry(70), 3, 2); px(c, '#b04a1f', X + rx(70) + 1, Y + ry(70) + 1, 1, 1); }
+          if (h % 4 === 0) px(c, '#e0a32e', X + rx(71), Y + ry(71), 3, 2);
+          break;
+        case 'Q':
+          px(c, x % 2 ? '#86b862' : '#7caf59', X, Y, T, T); tufts('#6f9e4e', '#99c874', 3, 30);
+          break;
         case 'S': {
-          px(c, '#a99f8b', X, Y, T, T);
-          const st = h % 2 ? '#d6cebd' : '#cfc6b3';
-          px(c, st, X + 1, Y + 1, 7, 6); px(c, '#d9d2c2', X + 9, Y + 1, 6, 6); px(c, '#d9d2c2', X + 1, Y + 9, 5, 6); px(c, st, X + 7, Y + 9, 8, 6);
+          px(c, '#8f8573', X, Y, T, T);
+          const stones: R4[] = [[1, 1, 14, 14], [17, 1, 14, 14], [1, 17, 8, 14], [11, 17, 13, 14], [26, 17, 5, 14]];
+          stones.forEach(([sx, sy, sw, sh], i) => {
+            const v = hash(x, y, i) % 3, col = ['#cfc5b0', '#c6bba5', '#d8cfbc'][v];
+            px(c, col, X + sx, Y + sy, sw, sh);
+            px(c, '#e6dfd0', X + sx + 1, Y + sy, sw - 2, 1);
+            px(c, '#a99d86', X + sx, Y + sy + sh - 2, sw, 2);
+            px(c, '#8f8573', X + sx, Y + sy, 1, 1); px(c, '#8f8573', X + sx + sw - 1, Y + sy, 1, 1);
+            px(c, '#8f8573', X + sx, Y + sy + sh - 1, 1, 1); px(c, '#8f8573', X + sx + sw - 1, Y + sy + sh - 1, 1, 1);
+          });
+          if (h % 6 === 0) px(c, '#7d9a4e', X + 15, Y + 9, 2, 3);
           break;
         }
         case 'R': {
-          px(c, '#c99580', X, Y, T, T);
-          for (let r = 0; r < 4; r++) for (let b = 0; b < 3; b++) {
-            const bx = b * 8 - (r % 2 ? 4 : 0) + 1, w = Math.min(7, 16 - bx) - Math.max(0, -bx);
-            if (w > 0) px(c, (h + r + b) % 4 ? '#b86a52' : '#a95e48', X + Math.max(0, bx), Y + r * 4, w, 3);
+          px(c, '#c9a08c', X, Y, T, T);
+          for (let r = 0; r < 4; r++) for (let b = -1; b < 2; b++) {
+            const bx = b * 16 + (r % 2 ? 8 : 0), x0 = Math.max(0, bx), x1 = Math.min(T, bx + 15);
+            if (x1 <= x0) continue;
+            const col = ['#b86a52', '#a95e48', '#c27459'][(hash(x, y, r * 3 + b + 1)) % 3];
+            px(c, col, X + x0, Y + r * 8, x1 - x0, 7); px(c, '#d08a70', X + x0, Y + r * 8, x1 - x0, 1); px(c, '#94503d', X + x0, Y + r * 8 + 6, x1 - x0, 1);
           }
           break;
         }
-        case 'W': px(c, x <= 12 ? '#6f9a86' : '#4a8fb8', X, Y, T, T); break;
-        case 'V': { // Angkor moat: still water with lotus pads
-          px(c, '#4d8e92', X, Y, T, T);
-          if (grid[y - 1]?.[x] !== 'V' && grid[y - 1]?.[x] !== 'C' && y > 0) px(c, '#3f777b', X, Y, T, 2);
-          if (h % 4 === 0) { const lx = X + 2 + (h % 9), ly = Y + 3 + ((h >> 4) % 8); px(c, '#5f9a4a', lx, ly, 5, 3); px(c, '#4c8239', lx + 2, ly + 1, 1, 1); if (h % 3 === 0) { px(c, '#f6a5c0', lx + 1, ly - 2, 3, 2); px(c, '#fff0f5', lx + 2, ly - 2, 1, 1); } }
+        case 'W': case 'V': {
+          const moat = t === 'V', base = moat ? '#4a8a8e' : x <= 12 && y >= 14 ? '#5f9a8c' : '#4f94b0', deep = moat ? '#3f777b' : x <= 12 && y >= 14 ? '#4f8a7c' : '#41809c';
+          px(c, base, X, Y, T, T);
+          for (let i = 0; i < 3; i++) px(c, deep, X + rx(80 + i), Y + ry(80 + i), 6, 1);
+          const up = grid[y - 1]?.[x];
+          if (y > 0 && !isWater(up) && up !== 'B' && up !== 'C') { // bank face, seen from the front
+            const face = moat ? '#a8834f' : up === 'S' ? '#8f8573' : '#7a5a3e';
+            px(c, face, X, Y, T, 7); px(c, moat ? '#c9a46a' : '#a99d86', X, Y, T, 1);
+            for (let i = (y % 2) * 4; i < T; i += 8) px(c, 'rgba(0,0,0,0.2)', X + i, Y + 1, 1, 6);
+            px(c, 'rgba(10,30,30,0.35)', X, Y + 7, T, 2);
+          }
+          if (!isWater(grid[y]?.[x - 1]) && x > 0 && grid[y][x - 1] !== 'C') px(c, 'rgba(10,30,30,0.25)', X, Y, 2, T);
+          if (!isWater(grid[y]?.[x + 1]) && x < COLS - 1 && grid[y][x + 1] !== 'C') px(c, 'rgba(10,30,30,0.25)', X + T - 2, Y, 2, T);
+          if (up === 'B') px(c, 'rgba(10,20,20,0.35)', X, Y, T, 5);
+          if (moat && h % 3 === 0) { // lotus pads and flowers
+            const lx = X + 6 + (h % 14), ly = Y + 12 + ((h >> 4) % 10);
+            blob(c, ell(lx, ly, 6, 3), '#5f9a4a', '#2f5a2a'); px(c, '#4a8a3a', lx, ly - 2, 1, 3); px(c, '#86c060', lx - 4, ly - 1, 3, 1);
+            if (h % 2 === 0) { blob(c, [[lx - 2, ly - 6, 5, 3], [lx - 1, ly - 7, 3, 1]], '#f29bb5', '#a84a6a'); px(c, '#fff0f5', lx, ly - 6, 1, 1); px(c, '#f2c14e', lx, ly - 5, 1, 1); }
+          }
           break;
         }
-        case 'C': // sandstone causeway across the moat
-          px(c, '#4d8e92', X, Y, T, T);
-          px(c, '#d8bd88', X + 2, Y, 12, T); px(c, '#c4a46c', X + 2, Y + 7, 12, 1); px(c, '#c4a46c', X + 2, Y + 15, 12, 1);
-          px(c, '#9c7444', X + 1, Y, 2, T); px(c, '#9c7444', X + 13, Y, 2, T);
+        case 'C': // sandstone causeway with naga balustrades
+          px(c, '#4a8a8e', X, Y, T, T);
+          px(c, '#d8bd88', X + 5, Y, 22, T);
+          for (let j = 0; j < T; j += 8) px(c, '#c4a46c', X + 5, Y + j, 22, 1);
+          for (const bx of [2, 27]) { px(c, OL, bx + X - 1, Y, 5, T); px(c, '#b08a56', X + bx, Y, 3, T); px(c, '#e2c995', X + bx, Y, 1, T); for (let j = 3; j < T; j += 8) px(c, '#8d6a3c', X + bx, Y + j, 3, 2); }
+          px(c, 'rgba(10,30,30,0.35)', X, Y, 1, T); px(c, 'rgba(10,30,30,0.35)', X + T - 1, Y, 1, T);
           break;
-        case 'I': // temple island paving
-          px(c, '#cdb27e', X, Y, T, T); px(c, '#bb9d66', X, Y + 7, T, 1); px(c, '#bb9d66', X + (y % 2 ? 4 : 11), Y, 1, 7);
+        case 'I': // temple island: lawn
+          px(c, '#7fa456', X, Y, T, T); dots('#749a4e', 6, 1, 3, 2); tufts('#62883f', '#97bd68', 4, 20);
           break;
         case 'B':
-          px(c, '#a0703f', X, Y, T, T);
-          for (let i = 0; i < T; i += 4) px(c, '#7a5032', X + i, Y, 1, T);
-          px(c, '#5a3a26', X, Y, T, 2); px(c, '#5a3a26', X, Y + 14, T, 2);
+          px(c, '#a8743f', X, Y, T, T);
+          for (let i = 0; i < T; i += 5) { px(c, '#7d5530', X + i, Y, 1, T); px(c, '#c08a52', X + i + 1, Y, 1, T); }
+          px(c, OL, X, Y, T, 5); px(c, '#8a5a32', X, Y + 1, T, 2); px(c, '#b07a45', X, Y + 1, T, 1);
+          px(c, OL, X, Y + 25, T, 7); px(c, '#8a5a32', X, Y + 26, T, 3); px(c, '#6b4428', X, Y + 29, T, 2);
+          for (const p of [2, 26]) { px(c, OL, X + p - 1, Y - 6, 6, 12); px(c, '#6b4428', X + p, Y - 5, 4, 10); px(c, '#8a5a32', X + p, Y - 5, 4, 2); }
           break;
         case 'L':
-          px(c, '#8d8478', X, Y, T, T); dots('#7a7268', 4, 2);
-          for (let j = 1; j < T; j += 5) px(c, '#5b4636', X + 2, Y + j, 12, 2);
-          px(c, '#9aa3ab', X + 4, Y, 1, T); px(c, '#9aa3ab', X + 11, Y, 1, T);
+          px(c, '#8d8478', X, Y, T, T); dots('#a39a8c', 10, 1, 2, 1); dots('#6f675d', 8, 20, 2, 1);
+          for (let j = 2; j < T; j += 8) { px(c, '#4a3424', X + 3, Y + j, 26, 5); px(c, '#6b4a32', X + 3, Y + j, 26, 3); px(c, '#7d5a3e', X + 3, Y + j, 26, 1); }
+          for (const rx2 of [8, 22]) { px(c, '#4f555a', X + rx2, Y, 3, T); px(c, '#c2c9cf', X + rx2, Y, 1, T); }
           break;
         case 'X':
           drawTile(c, 'S', x, y);
-          px(c, '#7d858c', X + 4, Y, 1, T); px(c, '#7d858c', X + 11, Y, 1, T);
-          break;
-        case 'F':
-          px(c, '#2b2420', X, Y, T, T);
-          if (y === PLAY) px(c, '#4a3a30', X, Y, T, 2);
+          for (const rx2 of [8, 22]) { px(c, '#4f555a', X + rx2, Y, 3, T); px(c, '#c2c9cf', X + rx2, Y, 1, T); }
           break;
       }
     }
 
     const ground = document.createElement('canvas');
-    ground.width = canvas.width; ground.height = canvas.height;
+    ground.width = WW; ground.height = WH;
     const g = ground.getContext('2d')!;
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) drawTile(g, grid[y][x], x, y);
-    // soft region seams
-    g.fillStyle = 'rgba(255,255,255,0.06)';
-    g.fillRect(12 * T, 0, T, PLAY * T); g.fillRect(24 * T, 0, T, PLAY * T);
+    for (let y = 0; y < PLAY; y++) for (let x = 0; x < COLS; x++) drawTile(g, grid[y][x], x, y);
+    // a little wooden longboat on the river
+    { const bx = 5 * T, by = 16 * T + 8;
+      shadow(g, bx + 30, by + 14, 30, 4, 0.25);
+      blob(g, [[bx + 4, by + 4, 52, 8], [bx, by + 2, 6, 6], [bx + 54, by + 2, 6, 6]], '#8a5a32');
+      px(g, '#a8743f', bx + 4, by + 4, 52, 2); px(g, '#6b4428', bx + 4, by + 10, 52, 2);
+      blob(g, [[bx + 20, by - 6, 22, 9]], '#d0483a'); px(g, '#e8705e', bx + 20, by - 6, 22, 2);
+      px(g, OL, bx + 22, by + 3, 2, 2); px(g, OL, bx + 38, by + 3, 2, 2); }
     const waterTiles: P[] = [];
-    grid.forEach((row, y) => row.forEach((t, x) => { if (t === 'W' || t === 'V') waterTiles.push({ x, y }); }));
+    grid.forEach((row, y) => row.forEach((t, x) => { if (isWater(t)) waterTiles.push({ x, y }); }));
 
-    // ───────────── Sprites ─────────────
+    // ───────────── Sprites (16px designs drawn at 2×) ─────────────
     const PAL: Record<string, string> = {
       // hair: all brown (h base, y/Y lighter strands) · top: pink (c, C shade, b trim) · jeans (n waist, t/B legs) · S sneakers
       k: '#2b1d17', h: '#5e3a22', y: '#744829', Y: '#8a5a35', s: '#f3c9a6', e: '#1a1010', l: '#f2a09a', m: '#c9566b',
@@ -320,175 +395,302 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const OTIS_PAL: Record<string, string> = { k: '#2a2220', t: '#c07a3e', d: '#3a2e2a', w: '#f5efe4', e: '#111' };
     const OTIS_A = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', '.k......kttwwwkk', 'kdk....kdttwwk..', '.kdkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '..kwk.kwk.kwk...', '..kk..kk..kk....'];
     const OTIS_B = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', 'k.......kttwwwkk', '.kdk...kdttwwk..', '..dkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '.kwk..kwk..kwk..', '.kk...kk...kk...'];
-    function sprite(rows: string[], pal: Record<string, string>, x: number, y: number, flip = false) {
-      rows.forEach((row, j) => { for (let i = 0; i < 16; i++) { const ch = row[flip ? 15 - i : i]; if (ch && ch !== '.' && pal[ch]) px(ctx, pal[ch], x + i, y + j); } });
+    function sprite(rows: string[], pal: Record<string, string>, x: number, y: number, flip = false, s = 2) {
+      rows.forEach((row, j) => { for (let i = 0; i < 16; i++) { const ch = row[flip ? 15 - i : i]; if (ch && ch !== '.' && pal[ch]) px(ctx, pal[ch], x + i * s, y + j * s, s, s); } });
     }
 
-    // ───────────── Landmark art ─────────────
-    function tower(cx: number, baseY: number, w: number, h: number) {
-      const tiers = Math.max(3, Math.floor(h / 5)), th = h / tiers;
-      for (let i = 0; i < tiers; i++) {
-        const ww = Math.max(2, Math.round(w * (1 - (i / tiers) * 0.75)));
-        const yy = Math.round(baseY - (i + 1) * th);
-        px(ctx, i % 2 ? '#b38a52' : '#d2ad72', cx - ww / 2, yy, ww, Math.ceil(th));
-        px(ctx, '#8d6a3c', cx - ww / 2, yy + Math.ceil(th) - 1, ww, 1);
-      }
-      px(ctx, '#7a5a30', cx - 1, baseY - h - 3, 2, 3);
-      ctx.fillStyle = 'rgba(90,50,20,0.18)'; ctx.fillRect(Math.round(cx), Math.round(baseY - h), Math.ceil(w / 2), h);
+    // ───────────── Landmark art (static parts are cached once) ─────────────
+    const SAND = '#d4ad72', SAND_L = '#ecd3a0', SAND_D = '#a77f4b', ROOF = '#94503c', ROOF_D = '#74392b', ROOF_L = '#b56a50';
+    function bud(c: C2, cx: number, baseY: number, w: number, h: number) { // Khmer lotus-bud tower
+      const n = Math.max(4, Math.round(h / 9)), th = Math.floor(h / n), rows: R4[] = [];
+      for (let i = 0; i < n; i++) { const ww = Math.max(4, Math.round((w * (1 - (i / n) * 0.8)) / 2) * 2); rows.push([cx - ww / 2, baseY - (i + 1) * th, ww, th]); }
+      const top = baseY - n * th;
+      blob(c, [...rows, [cx - 2, top - 4, 4, 4], [cx - 1, top - 8, 2, 4]], SAND);
+      rows.forEach(([x, y, ww, hh]) => {
+        px(c, SAND_L, x, y, ww, 1); px(c, SAND_D, x, y + hh - 2, ww, 2);
+        for (let k = x + 1; k < x + ww - 1; k += 3) px(c, '#8a6538', k, y + hh - 2, 1, 1);
+        shade(c, x + Math.floor(ww * 0.62), y, ww - Math.floor(ww * 0.62), hh, 0.16);
+      });
+      if (w >= 26) { const ny = baseY - 3 * th; box(c, cx - 3, ny + 1, 6, th * 2 - 3, '#3a2214'); }
+      px(c, '#7a5a30', cx - 1, top - 8, 2, 2);
     }
-    function drawRect(r: Rect | Landmark, now: number) {
-      const X = r.x * T, Y = r.y * T, Wd = r.w * T, H = r.h * T, c = ctx;
+    function vine(c: C2, x: number, y: number, len: number) {
+      px(c, '#3f6e2c', x, y, 2, len);
+      for (let j = 0; j < len; j += 3) { px(c, '#7cb447', x + (j % 2 ? -2 : 1), y + j, 3, 2); px(c, '#9fd062', x + (j % 2 ? -2 : 1), y + j, 1, 1); }
+    }
+    function bush(c: C2, cx: number, cy: number, r: number, col = '#4f8a3a', hi = '#79b04e') {
+      blob(c, [...ell(cx, cy, r, r - 1), ...ell(cx - r / 2, cy + 1, r - 1, r - 2), ...ell(cx + r / 2, cy + 1, r - 1, r - 2)], col);
+      px(c, hi, cx - r / 2, cy - r / 2, 3, 2); px(c, hi, cx + 1, cy - r + 2, 2, 2); shade(c, cx, cy + 1, r, r - 2, 0.12);
+    }
+    function colonnade(c: C2, x: number, y: number, w: number, h: number) { // gallery wall + red-brown tiled roof
+      blob(c, [[x - 3, y - 10, w + 6, 10]], ROOF);
+      for (let r = y - 7; r < y; r += 3) px(c, ROOF_D, x - 2, r, w + 4, 1);
+      px(c, ROOF_L, x - 2, y - 10, w + 4, 1);
+      box(c, x, y, w, h, '#c99d63');
+      for (let k = x + 4; k < x + w - 6; k += 9) { px(c, '#3a2214', k, y + 4, 5, h - 8); px(c, '#e6c48c', k + 5, y + 3, 1, h - 6); }
+      px(c, SAND_D, x, y + h - 3, w, 2);
+    }
+    function pine(c: C2, cx: number, base: number, s = 1) {
+      px(c, OL, cx - 3, base - 9, 6, 10); px(c, '#5a3a26', cx - 2, base - 8, 4, 8);
+      const rows: R4[] = [];
+      for (let t = 0; t < 4; t++) { const tw = (28 - t * 6) * s, ty = base - 10 - t * 8 * s - 10 * s; for (let r = 0; r < 12 * s; r++) { const w = Math.max(2, Math.round((tw * (r + 1)) / (12 * s))); rows.push([cx - w / 2, ty + r, w, 1]); } }
+      blob(c, rows, '#2f6342');
+      for (const [x, y, w] of rows) { px(c, '#264f36', x + w * 0.55, y, w * 0.45, 1); }
+      for (let t = 0; t < 4; t++) { const ty = base - 10 - t * 8 * s - 10 * s + 12 * s - 2; const tw = (28 - t * 6) * s; px(c, '#4f8a5a', cx - tw / 2 + 1, ty, 4, 1); px(c, '#4f8a5a', cx - tw / 4, ty - 4 * s, 2, 1); }
+    }
+    function drawRect(c: C2, r: Rect) {
+      const X = r.x * T, Y = r.y * T, Wd = r.w * T, H = r.h * T, B = Y + H, m = X + Wd / 2;
       switch (r.kind) {
         case 'angkor': {
-          px(c, '#9c7444', X + 2, Y + H - 22, Wd - 4, 22);
-          px(c, '#d8b47c', X + 2, Y + H - 24, Wd - 4, 3);
-          for (let i = 0; i < 5; i++) px(c, i % 2 ? '#b88e57' : '#caa26a', X + Wd / 2 - 7, Y + H - 21 + i * 4, 14, 4);
-          px(c, '#c9a46a', X + 8, Y + H - 38, Wd - 16, 15); px(c, '#e0c08a', X + 8, Y + H - 38, Wd - 16, 2);
-          for (let i = X + 11; i < X + Wd - 10; i += 5) px(c, '#8d6a3c', i, Y + H - 33, 2, 8);
-          tower(X + 13, Y + H - 37, 10, 13); tower(X + Wd - 13, Y + H - 37, 10, 13);
-          tower(X + 29, Y + H - 37, 13, 21); tower(X + Wd - 29, Y + H - 37, 13, 21);
-          tower(X + Wd / 2, Y + H - 37, 17, 31);
+          // back to front: central + inner towers, upper gallery, outer towers, front gallery, entrance, terrace, stairs
+          bud(c, m, B - 70, 40, 80);
+          bud(c, X + 60, B - 66, 28, 58); bud(c, X + Wd - 60, B - 66, 28, 58);
+          colonnade(c, X + 40, B - 78, Wd - 80, 20);
+          bud(c, X + 24, B - 58, 24, 46); bud(c, X + Wd - 24, B - 58, 24, 46);
+          colonnade(c, X + 10, B - 56, Wd - 20, 26);
+          // entrance pavilion with a stepped pediment
+          const prow: R4[] = []; for (let k = 0; k < 9; k++) prow.push([m - 22 + k * 2.5, B - 70 - k * 3, 44 - k * 5, 3]);
+          blob(c, [[m - 20, B - 70, 40, 40], ...prow], '#dcb57a');
+          prow.forEach(([x, y, w]) => { px(c, SAND_L, x, y, w, 1); });
+          for (let k = 0; k < 4; k++) px(c, '#b38a52', m - 14 + k * 3, B - 68 - k * 5, 28 - k * 6, 1);
+          box(c, m - 7, B - 56, 14, 26, '#2a1a10'); px(c, '#4a3020', m - 5, B - 54, 10, 3);
+          for (const sx of [m - 17, m + 13]) { px(c, '#f0d8a6', sx, B - 66, 4, 36); px(c, SAND_D, sx + 3, B - 66, 1, 36); }
+          // terrace with block courses
+          box(c, X + 2, B - 30, Wd - 4, 29, '#b48450');
+          px(c, '#e0bd85', X + 3, B - 29, Wd - 6, 3);
+          for (const yy of [B - 22, B - 14, B - 7]) { px(c, '#9a6e40', X + 3, yy, Wd - 6, 1); for (let k = X + 6 + ((yy / 8) % 2) * 6; k < X + Wd - 6; k += 12) px(c, '#9a6e40', k, yy - 7, 1, 7); }
+          // central stairs with side blocks
+          box(c, m - 27, B - 36, 8, 35, '#c79e66'); box(c, m + 19, B - 36, 8, 35, '#c79e66');
+          px(c, SAND_L, m - 27, B - 36, 8, 2); px(c, SAND_L, m + 19, B - 36, 8, 2);
+          for (let i = 0; i < 10; i++) px(c, i % 2 ? '#c79e66' : '#e6c690', m - 19, B - 30 + i * 3, 38, 3);
+          px(c, OL, m - 19, B - 1, 38, 1);
+          // moss, vines, bushes
+          vine(c, X + 20, B - 50, 14); vine(c, X + Wd - 40, B - 48, 12); vine(c, X + 70, B - 28, 10); vine(c, X + Wd - 66, B - 26, 12); vine(c, m + 24, B - 70, 10);
+          for (const [vx, vy] of [[X + 30, B - 31], [X + Wd - 50, B - 31], [X + 90, B - 57]]) { px(c, '#6f9e3e', vx, vy, 10, 2); px(c, '#9fd062', vx + 2, vy, 4, 1); }
+          bush(c, X + 10, B - 6, 7); bush(c, X + Wd - 10, B - 6, 7); bush(c, X + 44, B - 2, 5); bush(c, X + Wd - 44, B - 2, 5);
           break;
         }
         case 'foodstalls':
-          for (const ox of [2, 34]) {
-            const x = X + ox;
-            px(c, '#5a3a26', x + 1, Y + 6, 2, 20); px(c, '#5a3a26', x + 25, Y + 6, 2, 20);
-            for (let i = 0; i < 7; i++) px(c, i % 2 ? '#f5ead2' : '#c8463a', x + i * 4, Y + 4, 4, 6);
-            px(c, '#9e3328', x, Y + 10, 28, 1);
-            px(c, '#ffb347', x + 5, Y + 11, 3, 4); px(c, '#ffb347', x + 20, Y + 11, 3, 4);
-            px(c, '#8a4b2a', x + 2, Y + 18, 24, 8); px(c, '#d9b27a', x + 2, Y + 17, 24, 2);
-            ['#e86a3a', '#f2c14e', '#7cb342', '#c2412f', '#f2c14e'].forEach((col, i) => px(c, col, x + 4 + i * 4, Y + 15, 3, 2));
-            px(c, '#2b1d17', x + 5, Y + 26, 4, 4); px(c, '#2b1d17', x + 19, Y + 26, 4, 4);
+          for (const ox of [4, 68]) {
+            const x0 = X + ox;
+            shadow(c, x0 + 28, Y + 56, 28, 5);
+            px(c, OL, x0 + 3, Y + 16, 4, 36); px(c, '#6b4428', x0 + 4, Y + 16, 2, 36);
+            px(c, OL, x0 + 49, Y + 16, 4, 36); px(c, '#6b4428', x0 + 50, Y + 16, 2, 36);
+            // cart: counter top + front
+            box(c, x0 + 1, Y + 32, 54, 6, '#d9b27a'); box(c, x0 + 2, Y + 38, 52, 14, '#8a4b2a');
+            for (let k = x0 + 8; k < x0 + 52; k += 9) px(c, '#6e3a20', k, Y + 39, 1, 12);
+            px(c, '#b0683c', x0 + 3, Y + 39, 50, 1);
+            for (const wx of [x0 + 10, x0 + 40]) { blob(c, ell(wx, Y + 53, 4, 4), '#3a2e2a'); px(c, '#8a8a8a', wx - 1, Y + 52, 2, 2); }
+            // wares: skewers, pot, fruit
+            for (let k = 0; k < 6; k++) { px(c, '#7a5032', x0 + 6 + k * 3, Y + 27, 1, 6); px(c, k % 2 ? '#b5452e' : '#c9663a', x0 + 5 + k * 3, Y + 27, 3, 3); }
+            box(c, x0 + 28, Y + 25, 10, 8, '#5a5a62'); px(c, '#8a8a94', x0 + 29, Y + 25, 8, 1);
+            ['#f2c14e', '#7cb342', '#e86a3a'].forEach((col, i) => blob(c, ell(x0 + 44 + i * 3, Y + 30, 2, 2), col));
+            // striped awning seen from the front, with scalloped edge
+            box(c, x0, Y + 4, 56, 14, '#f5ead2');
+            for (let k = 0; k < 8; k++) if (k % 2 === 0) px(c, '#d0483a', x0 + 1 + k * 7, Y + 5, 7, 12);
+            for (let k = 0; k < 8; k++) { const col = k % 2 ? '#f5ead2' : '#d0483a'; px(c, OL, x0 + k * 7, Y + 18, 8, 4); px(c, col, x0 + 1 + k * 7, Y + 18, 6, 3); px(c, col, x0 + 2 + k * 7, Y + 21, 4, 1); }
+            px(c, '#fff8ec', x0 + 1, Y + 5, 54, 1); shade(c, x0 + 1, Y + 14, 54, 3, 0.15);
+            // lanterns
+            for (const lx of [x0 + 14, x0 + 40]) { px(c, OL, lx, Y + 22, 1, 3); box(c, lx - 2, Y + 25, 5, 6, '#ffb347'); px(c, '#e07a1e', lx - 2, Y + 29, 5, 2); }
+            // little plastic stools
+            for (const [sx, col] of [[x0 + 12, '#e2476b'], [x0 + 36, '#3f7fb5']] as [number, string][]) { box(c, sx, Y + 56, 8, 3, col); px(c, OL, sx, Y + 59, 1, 4); px(c, OL, sx + 7, Y + 59, 1, 4); }
           }
           break;
-        case 'fishmarket':
-          px(c, '#5a3a26', X + 3, Y + 8, 2, 18); px(c, '#5a3a26', X + Wd - 5, Y + 8, 2, 18);
-          for (let i = 0; i < Wd; i += 8) px(c, (i / 8) % 2 ? '#2f6a9c' : '#3f7fb5', X + i, Y + 2, 8, 8);
-          px(c, '#25587f', X, Y + 10, Wd, 1);
-          px(c, '#9b6a42', X + 2, Y + 20, Wd - 4, 5); px(c, '#7a5032', X + 2, Y + 25, Wd - 4, 2);
-          for (let i = 0; i < Math.floor((Wd - 4) / 15); i++) {
-            const bx = X + 4 + i * 15;
-            px(c, '#c49a63', bx, Y + 16, 10, 5); px(c, '#dff3fb', bx + 1, Y + 15, 8, 2);
-            px(c, '#c9d6df', bx + 2, Y + 14, 6, 2); px(c, '#1a1010', bx + 7, Y + 14, 1, 1);
+        case 'fishmarket': {
+          shadow(c, m, B - 6, Wd / 2 - 4, 6);
+          for (const p of [X + 6, X + Wd - 10]) { px(c, OL, p, Y + 14, 4, 42); px(c, '#6b4428', p + 1, Y + 14, 2, 42); }
+          // tables of fish on ice, either side of the middle aisle
+          for (const [tx, tw] of [[X + 10, Wd / 2 - 24], [m + 14, Wd / 2 - 24]]) {
+            box(c, tx, Y + 38, tw, 14, '#9b6a42'); px(c, '#7a5032', tx + 1, Y + 48, tw - 2, 2);
+            box(c, tx - 1, Y + 32, tw + 2, 6, '#dff3fb'); px(c, '#ffffff', tx, Y + 32, tw, 1);
+            for (let k = 0; k < Math.floor(tw / 12); k++) {
+              const fx = tx + 3 + k * 12, red = (k + tx) % 3 === 0;
+              blob(c, [[fx, Y + 30, 8, 3], [fx + 8, Y + 29, 2, 5]], red ? '#d0605a' : '#b9c8d2', '#4a5560');
+              px(c, '#fff', fx + 1, Y + 30, 1, 1); px(c, OL, fx + 1, Y + 31, 1, 1);
+            }
+            px(c, OL, tx + 2, Y + 52, 2, 4); px(c, OL, tx + tw - 4, Y + 52, 2, 4);
           }
-          px(c, '#c9d6df', X + 12, Y + 11, 2, 4); px(c, '#c9d6df', X + Wd - 14, Y + 11, 2, 4);
+          // baskets in the aisle edges
+          for (const [bx, col] of [[X + 2, '#f08a5a'], [X + Wd - 16, '#d0605a']] as [number, string][]) { box(c, bx, Y + 50, 14, 9, '#c49a63'); for (let k = bx + 2; k < bx + 14; k += 3) px(c, '#a07a48', k, Y + 51, 1, 8); px(c, col, bx + 1, Y + 49, 12, 2); }
+          // blue-and-white tarp roof with a sagging edge
+          box(c, X + 2, Y + 2, Wd - 4, 14, '#e8eef2');
+          for (let k = 0; k < Wd - 6; k += 16) px(c, '#2f6a9c', X + 3 + k, Y + 3, 8, 12);
+          for (let k = 0; k < Wd - 4; k += 16) { px(c, OL, X + 2 + k, Y + 16, 16, 3); px(c, '#2f6a9c', X + 3 + k, Y + 16, 7, 2); px(c, '#e8eef2', X + 10 + k, Y + 16, 7, 2); px(c, OL, X + 2 + k + 6, Y + 19, 4, 1); }
+          px(c, '#ffffff', X + 3, Y + 3, Wd - 6, 1); shade(c, X + 3, Y + 12, Wd - 6, 3, 0.15);
+          // hanging dried fish
+          for (const hx of [X + 24, X + Wd - 28]) { px(c, OL, hx, Y + 19, 1, 4); blob(c, [[hx - 1, Y + 23, 3, 7]], '#c9b48a', '#5a4a30'); }
           break;
+        }
         case 'isak': {
-          const m = X + Wd / 2; // the side path arrives here
-          px(c, '#4d7a45', X + 2, Y + H - 14, Wd - 4, 14); px(c, '#4d7a45', X + 10, Y + H - 20, Wd - 20, 6);
-          // left: white classroom block with a dark wood base
-          px(c, '#3b3330', X + 2, Y + 22, 46, 4);
-          px(c, '#ebe6dc', X + 4, Y + 26, 42, 22);
-          px(c, '#5a4030', X + 4, Y + 42, 42, 6);
-          for (let i = 0; i < 42; i += 4) px(c, '#4a3326', X + 4 + i, Y + 42, 1, 6);
-          for (let i = 0; i < 4; i++) { px(c, '#9fd0e6', X + 8 + i * 10, Y + 30, 6, 8); px(c, '#d9f0f8', X + 8 + i * 10, Y + 30, 2, 3); }
-          // right: timber dorm up the hill
-          px(c, '#3b3330', X + Wd - 48, Y + 8, 46, 4);
-          px(c, '#7a5032', X + Wd - 46, Y + 12, 42, 34);
-          for (let i = 0; i < 42; i += 3) px(c, '#5f3d26', X + Wd - 46 + i, Y + 12, 1, 34);
-          px(c, '#bfe3f0', X + Wd - 42, Y + 17, 14, 12); px(c, '#bfe3f0', X + Wd - 22, Y + 17, 14, 12);
-          px(c, '#e6f5fa', X + Wd - 42, Y + 17, 3, 4); px(c, '#e6f5fa', X + Wd - 22, Y + 17, 3, 4);
-          px(c, '#bfe3f0', X + Wd - 42, Y + 34, 34, 6);
-          // centre: stone steps up the hill, lined up with the path
-          for (let j = 0; j < 7; j++) px(c, j % 2 ? '#b8ad97' : '#d6cebd', m - 6, Y + H - 21 + j * 3, 12, 3);
-          // UWC sign on two posts, right above the steps
-          px(c, '#5a3a26', m - 8, Y + 26, 2, 16); px(c, '#5a3a26', m + 6, Y + 26, 2, 16);
-          px(c, '#f5ead2', m - 10, Y + 17, 20, 12); px(c, '#1d4f91', m - 9, Y + 18, 18, 10);
-          const glyphs = [['X.X', 'X.X', 'X.X', 'X.X', 'XXX'], ['X...X', 'X...X', 'X.X.X', 'X.X.X', '.X.X.'], ['XXX', 'X..', 'X..', 'X..', 'XXX']];
-          let gx = m - 7;
-          for (const g of glyphs) { g.forEach((row, j) => [...row].forEach((ch, i) => ch === 'X' && px(c, '#fff', gx + i, Y + 20 + j))); gx += g[0].length + 1; }
-          px(c, '#f2c14e', m - 9, Y + 27, 18, 1);
+          shadow(c, m, B - 2, Wd / 2 - 2, 5);
+          // grassy plateau with a rocky front face (3/4 view)
+          box(c, X + 2, Y + 6, Wd - 4, H - 32, '#5f9150', '#2a3d22');
+          for (let i = 0; i < 14; i++) { const hx = X + 8 + (hash(i, 3) % (Wd - 16)), hy = Y + 12 + (hash(i, 5) % (H - 48)); px(c, '#4f8044', hx, hy, 1, 3); px(c, '#79a862', hx + 1, hy - 1, 1, 3); }
+          box(c, X + 2, B - 27, Wd - 4, 25, '#7a5a3e', '#2a1d14');
+          for (const yy of [B - 20, B - 12]) px(c, '#634832', X + 3, yy, Wd - 6, 1);
+          for (let k = X + 8; k < X + Wd - 8; k += 14) { px(c, '#8f6c4c', k, B - 25, 6, 3); px(c, '#634832', k + 4, B - 16, 5, 2); }
+          px(c, '#79a862', X + 2, B - 27, Wd - 4, 2);
+          for (let k = X + 4; k < X + Wd - 4; k += 7) px(c, '#79a862', k, B - 25, 3, 2 + (k % 3));
+          // stone steps climbing the face, lined up with the path
+          box(c, m - 11, B - 40, 22, 39, '#b8ad97');
+          for (let j = 0; j < 13; j++) { px(c, j % 2 ? '#b8ad97' : '#d6cebd', m - 10, B - 40 + j * 3, 20, 3); px(c, '#9a9080', m - 10, B - 38 + j * 3, 20, 1); }
+          // left: white classroom block, flat roof, dark wood base
+          box(c, X + 10, Y + 36, 76, 10, '#6a6460'); px(c, '#8a847e', X + 11, Y + 37, 74, 2);
+          box(c, X + 10, Y + 46, 76, 44, '#efeae0');
+          px(c, '#5a4030', X + 11, Y + 78, 74, 11); for (let k = X + 12; k < X + 85; k += 4) px(c, '#4a3326', k, Y + 78, 1, 11);
+          for (let i = 0; i < 4; i++) { const wx = X + 15 + i * 18; box(c, wx, Y + 52, 14, 20, '#9fd0e6', '#4a4440'); px(c, '#d9f0f8', wx, Y + 52, 4, 5); px(c, '#d9f0f8', wx + 4, Y + 57, 2, 2); px(c, '#4a4440', wx, Y + 62, 14, 1); }
+          shade(c, X + 70, Y + 46, 16, 32, 0.08);
+          // right: timber dorm with a dark gable roof and warm windows
+          box(c, X + Wd - 88, Y + 44, 78, 46, '#8a5a36');
+          for (let k = X + Wd - 87; k < X + Wd - 10; k += 4) px(c, '#74482a', k, Y + 45, 1, 44);
+          const roof: R4[] = []; for (let k = 0; k < 7; k++) roof.push([X + Wd - 94 + k * 2, Y + 22 + k * 3, 90 - k * 4, 3]);
+          blob(c, [[X + Wd - 94, Y + 34, 90, 12], ...roof.slice(0, 1)], '#3f3a3a');
+          for (let k = Y + 36; k < Y + 46; k += 3) px(c, '#2e2a2a', X + Wd - 93, k, 88, 1);
+          px(c, '#5a5454', X + Wd - 93, Y + 34, 88, 1);
+          for (const wx of [X + Wd - 80, X + Wd - 56, X + Wd - 32]) { box(c, wx, Y + 54, 14, 14, '#ffe3a1', '#3a2618'); px(c, '#fff4cf', wx, Y + 54, 4, 4); px(c, '#3a2618', wx + 6, Y + 54, 1, 14); }
+          box(c, X + Wd - 52, Y + 74, 14, 16, '#5a3a26'); px(c, '#c9a227', X + Wd - 41, Y + 82, 2, 2);
+          // UWC sign on two posts, by the top of the steps
+          px(c, OL, m - 13, Y + 52, 4, 18); px(c, '#5a3a26', m - 12, Y + 52, 2, 18); px(c, OL, m + 9, Y + 52, 4, 18); px(c, '#5a3a26', m + 10, Y + 52, 2, 18);
+          box(c, m - 17, Y + 36, 34, 18, '#f5ead2'); px(c, '#1d4f91', m - 15, Y + 38, 30, 14);
+          glyphs(c, 'UWC', m - 13, Y + 40, '#fff', 2);
+          px(c, '#f2c14e', m - 15, Y + 51, 30, 1);
+          // a few pines on the hill
+          pine(c, X + 98, Y + 40, 0.75); pine(c, X + 4, Y + 30, 0.7);
           break;
         }
         case 'konbini':
-          px(c, '#c9c9c2', X + 2, Y + 8, 44, 3);
-          px(c, '#f4f4f0', X + 2, Y + 11, 44, 35);
-          px(c, '#f39a1e', X + 2, Y + 12, 44, 2); px(c, '#0f8a4a', X + 2, Y + 14, 44, 2); px(c, '#e2231a', X + 2, Y + 16, 44, 2);
-          px(c, '#fff4b8', X + 5, Y + 22, 15, 16); px(c, '#fff4b8', X + 28, Y + 22, 15, 16);
-          for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) {
-            const col = ['#e86a3a', '#4a90d9', '#7cb342', '#f2c14e'][(r + i) % 4];
-            px(c, col, X + 7 + i * 2, Y + 25 + r * 5, 1, 2);
-            px(c, col, X + 30 + i * 2, Y + 25 + r * 5, 1, 2);
+          shadow(c, m, B - 3, Wd / 2, 5);
+          box(c, X + 2, Y + 14, Wd - 4, 18, '#d4d2cc'); px(c, '#e8e6e0', X + 3, Y + 15, Wd - 6, 2);
+          box(c, X + Wd - 26, Y + 17, 14, 9, '#b8b8b0'); for (let k = 0; k < 4; k++) px(c, '#8a8a84', X + Wd - 24 + k * 3, Y + 19, 2, 5);
+          box(c, X + 2, Y + 32, Wd - 4, 60, '#f4f4f0');
+          px(c, '#f39a1e', X + 3, Y + 34, Wd - 6, 3); px(c, '#0f8a4a', X + 3, Y + 37, Wd - 6, 3); px(c, '#e2231a', X + 3, Y + 40, Wd - 6, 3);
+          for (const wx of [X + 7, X + Wd - 37]) {
+            box(c, wx, Y + 50, 30, 34, '#fff4b8', '#6a6a70');
+            for (let r = 0; r < 3; r++) { px(c, '#c9c2a0', wx, Y + 58 + r * 9, 30, 1); for (let i = 0; i < 9; i++) px(c, ['#e86a3a', '#4a90d9', '#7cb342', '#f2c14e', '#e2476b'][(r * 2 + i) % 5], wx + 2 + i * 3, Y + 54 + r * 9, 2, 4); }
+            px(c, '#fffbe0', wx, Y + 50, 30, 2);
           }
-          px(c, '#9aa3ab', X + 20, Y + 22, 8, 24); px(c, '#cfe9f3', X + 21, Y + 23, 6, 23);
-          px(c, '#9aa3ab', X + 2, Y + 44, 44, 2);
+          box(c, m - 9, Y + 50, 18, 42, '#cfe9f3', '#6a6a70'); px(c, '#6a6a70', m, Y + 50, 1, 42); px(c, '#ffffff', m - 7, Y + 52, 2, 10);
+          px(c, '#9aa3ab', X + 3, Y + 88, Wd - 6, 3);
           break;
-        case 'onsen':
-          px(c, '#7a5032', X, Y + 2, Wd, 8);
-          for (let i = 0; i < Wd; i += 4) px(c, '#5f3d26', X + i, Y + 2, 1, 8);
-          px(c, '#4a2f1f', X + Wd / 2 - 8, Y, 16, 2); px(c, '#4a2f1f', X + Wd / 2 - 8, Y, 2, 11); px(c, '#4a2f1f', X + Wd / 2 + 6, Y, 2, 11);
-          px(c, '#2f4a6b', X + Wd / 2 - 6, Y + 2, 5, 6); px(c, '#2f4a6b', X + Wd / 2 + 1, Y + 2, 5, 6); px(c, '#fff', X + Wd / 2 - 4, Y + 4, 1, 2); px(c, '#fff', X + Wd / 2 + 3, Y + 4, 1, 2);
-          px(c, '#8a8a86', X + 4, Y + 11, Wd - 8, 34); px(c, '#8a8a86', X + 2, Y + 14, Wd - 4, 28);
-          px(c, '#76c2c0', X + 9, Y + 17, Wd - 18, 23);
-          for (let i = 0; i < 3; i++) px(c, '#a8e0dc', X + 14 + i * 12 + ((now / 300 + i) % 4 | 0) * (RM ? 0 : 1), Y + 22 + i * 6, 6, 1);
-          for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * Math.PI * 2;
-            px(c, i % 2 ? '#6f6f6b' : '#a3a39d', X + Wd / 2 + Math.cos(a) * 25 - 3, Y + 28 + Math.sin(a) * 14 - 2, 6, 4);
+        case 'onsen': {
+          // bamboo fence along the back, with a noren gate where the path arrives
+          box(c, X + 2, Y + 6, Wd - 4, 18, '#b89a5a');
+          for (let k = X + 4; k < X + Wd - 3; k += 4) { px(c, '#9a7c42', k, Y + 7, 1, 16); px(c, '#d4b87a', k + 1, Y + 7, 1, 16); }
+          px(c, '#7a5a32', X + 3, Y + 11, Wd - 6, 2); px(c, '#7a5a32', X + 3, Y + 19, Wd - 6, 2);
+          box(c, m - 16, Y, 32, 4, '#4a2f1f'); px(c, OL, m - 15, Y + 4, 4, 22); px(c, '#5a3a26', m - 14, Y + 4, 2, 22); px(c, OL, m + 11, Y + 4, 4, 22); px(c, '#5a3a26', m + 12, Y + 4, 2, 22);
+          box(c, m - 10, Y + 5, 9, 13, '#2f4a6b'); box(c, m + 1, Y + 5, 9, 13, '#2f4a6b');
+          px(c, '#fff', m - 7, Y + 11, 3, 1); px(c, '#fff', m - 6, Y + 8, 1, 3); px(c, '#fff', m + 4, Y + 11, 3, 1); px(c, '#fff', m + 5, Y + 8, 1, 3);
+          // stone deck
+          box(c, X + 4, Y + 26, Wd - 8, H - 30, '#9a948a');
+          for (let j = Y + 34; j < B - 6; j += 10) for (let k = X + 6 + ((j / 10) % 2) * 9; k < X + Wd - 8; k += 18) { px(c, '#8a847a', k, j, 16, 1); px(c, '#b0aaa0', k, j - 8, 16, 1); }
+          // pool ringed with boulders
+          blob(c, ell(m, Y + 58, 56, 20), '#74c4c2', '#3a6a6a');
+          blob(c, ell(m, Y + 62, 46, 13), '#5fb0b0', '#5fb0b0');
+          for (let i = 0; i < 22; i++) {
+            const a = (i / 22) * Math.PI * 2, bx = m + Math.cos(a) * 58, by = Y + 58 + Math.sin(a) * 22, s = 5 + (i % 3);
+            blob(c, ell(bx, by, s, s - 2), i % 2 ? '#7f7f7a' : '#9a9a94', '#3a3a38'); px(c, '#c4c4be', bx - 2, by - s + 3, 3, 1);
           }
+          // stone lantern and wooden bucket
+          box(c, X + Wd - 18, B - 26, 8, 3, '#a8a8a0'); box(c, X + Wd - 20, B - 23, 12, 5, '#8a8a84'); box(c, X + Wd - 17, B - 18, 6, 6, '#ffe7a6'); box(c, X + Wd - 19, B - 12, 10, 4, '#8a8a84');
+          box(c, X + 10, B - 16, 10, 9, '#b07a45'); px(c, '#6b4428', X + 10, B - 13, 10, 1); px(c, '#6b4428', X + 10, B - 10, 10, 1);
           break;
+        }
         case 'station':
-          px(c, '#4a3a30', X, Y + 6, 32, 6); px(c, '#3b2e26', X, Y + 12, 32, 1);
-          px(c, '#a06b3e', X + 3, Y + 13, 26, 18);
-          for (let j = 15; j < 31; j += 3) px(c, '#875a33', X + 3, Y + j, 26, 1);
-          px(c, '#fff4b8', X + 6, Y + 16, 8, 6); px(c, '#5a3a26', X + 19, Y + 17, 6, 14);
-          px(c, '#f5ead2', X + 8, Y + 1, 16, 5); px(c, '#4a3a30', X + 10, Y + 3, 12, 1);
+          box(c, X, Y + 46, Wd, 16, '#b8ae9c'); px(c, '#d4ccbc', X + 1, Y + 47, Wd - 2, 2); px(c, '#f2c14e', X + Wd - 4, Y + 47, 3, 14);
+          box(c, X + 6, Y + 24, 46, 24, '#a06b3e'); for (let j = Y + 27; j < Y + 47; j += 3) px(c, '#875a33', X + 7, j, 44, 1);
+          box(c, X + 1, Y + 10, 56, 15, '#2f4a3f'); for (let j = Y + 13; j < Y + 25; j += 3) px(c, '#223a31', X + 2, j, 54, 1); px(c, '#4a6a5c', X + 2, Y + 11, 54, 1);
+          box(c, X + 11, Y + 29, 12, 9, '#ffe3a1'); px(c, '#fff4cf', X + 11, Y + 29, 4, 3);
+          box(c, X + 32, Y + 30, 11, 17, '#5a3a26');
+          box(c, X + 14, Y + 3, 28, 8, '#f5ead2'); px(c, '#2f4a3f', X + 17, Y + 6, 22, 2);
           break;
         case 'bench':
-          px(c, '#7a5032', X + 1, Y + 5, 14, 2); px(c, '#7a5032', X + 1, Y + 8, 14, 2);
-          px(c, '#3b2e26', X + 2, Y + 10, 1, 4); px(c, '#3b2e26', X + 13, Y + 10, 1, 4);
+          shadow(c, X + 16, Y + 28, 13, 3);
+          box(c, X + 3, Y + 8, 26, 5, '#8a5a36'); box(c, X + 2, Y + 16, 28, 6, '#9b6a42'); px(c, '#b8844f', X + 3, Y + 16, 26, 1);
+          for (const lx of [X + 4, X + 26]) { px(c, OL, lx, Y + 13, 2, 3); px(c, OL, lx, Y + 22, 2, 6); }
           break;
         case 'jumbo': {
-          const J = X + (Wd - 32) / 2;
-          px(c, '#a39a8a', J + 4, Y + 22, 24, 10); px(c, '#d6cdbd', J + 4, Y + 21, 24, 2);
-          px(c, '#8e8e94', J + 7, Y + 9, 16, 10); px(c, '#8e8e94', J + 9, Y + 7, 10, 2);
-          for (const lx of [8, 12, 17, 20]) px(c, '#76767c', J + lx, Y + 19, 3, 3);
-          px(c, '#9a9aa0', J + 21, Y + 6, 7, 9); px(c, '#7c7c82', J + 19, Y + 7, 4, 8);
-          px(c, '#9a9aa0', J + 26, Y + 12, 3, 6); px(c, '#9a9aa0', J + 27, Y + 17, 3, 2);
-          px(c, '#fff', J + 25, Y + 14, 2, 1); px(c, '#1a1010', J + 24, Y + 9, 1, 1);
-          px(c, '#76767c', J + 6, Y + 11, 1, 4);
+          shadow(c, m, B - 4, 30, 5);
+          box(c, m - 40, Y + 42, 80, 20, '#a39a8a'); box(c, m - 44, Y + 36, 88, 7, '#d6cdbd'); px(c, '#ece6da', m - 43, Y + 37, 86, 1);
+          for (let k = m - 36; k < m + 36; k += 12) px(c, '#8f8676', k, Y + 44, 1, 17);
+          box(c, m - 10, Y + 47, 20, 9, '#c9a227'); px(c, '#e6c34a', m - 9, Y + 48, 18, 1);
+          const ex = m - 44, ey = Y - 29, s2 = 2, q = (r: R4): R4 => [ex + r[0] * s2, ey + r[1] * s2, r[2] * s2, r[3] * s2];
+          px(c, OL, ...q([1, 12, 3, 10]));
+          blob(c, ([[4, 10, 26, 16], [8, 7, 18, 4], [6, 24, 6, 9], [13, 24, 5, 9], [21, 24, 5, 9], [27, 24, 6, 9],
+            [27, 3, 13, 15], [37, 12, 4, 11], [40, 18, 3, 6]] as R4[]).map(q), '#8f8f96');
+          px(c, '#aaaab2', ...q([9, 8, 16, 1])); px(c, '#aaaab2', ...q([28, 4, 9, 1])); px(c, '#a0a0a8', ...q([6, 11, 3, 6]));
+          shade(c, ...q([4, 20, 26, 6]), 0.18);
+          blob(c, [q([25, 6, 7, 12])], '#7c7c84'); px(c, '#9a9aa2', ...q([26, 7, 1, 9]));
+          px(c, OL, ...q([35, 8, 1, 1])); px(c, '#f5f0e6', ...q([35, 17, 5, 1]));
+          for (const lx of [6, 13, 21, 27]) px(c, '#6e6e76', ...q([lx, 32, lx === 13 || lx === 21 ? 5 : 6, 1]));
           break;
         }
         case 'common': {
-          px(c, '#5a8a4a', X + 1, Y + 1, Wd - 2, H - 2);
-          px(c, '#4f8fbf', X + 3, Y + 3, Wd - 6, H - 6);
-          for (const [cx, cy] of [[1, 1], [Wd - 3, 1], [1, H - 3], [Wd - 3, H - 3]]) px(c, '#7fb05a', X + cx, Y + cy, 2, 2);
-          const s = RM ? 0 : Math.floor(now / 500) % 6;
-          px(c, '#8ec5e6', X + 8 + s, Y + 9, 6, 1); px(c, '#8ec5e6', X + 26 - s, Y + 20, 7, 1);
-          const dx = RM ? 0 : Math.round(Math.sin(now / 1400) * 6);
-          px(c, '#fff', X + 20 + dx, Y + 13, 5, 3); px(c, '#fff', X + 24 + dx, Y + 11, 2, 2); px(c, '#f2a03a', X + 26 + dx, Y + 12, 1, 1);
-          px(c, '#3f7a3a', X + 4, Y + 3, 1, 5); px(c, '#3f7a3a', X + 6, Y + 2, 1, 5); px(c, '#3f7a3a', X + Wd - 6, Y + H - 8, 1, 5);
+          blob(c, ell(m, Y + 34, 44, 24), '#5f9a4a', '#2f5a2a');
+          blob(c, ell(m, Y + 33, 40, 20), '#b8b0a0', '#6a6458');
+          blob(c, ell(m, Y + 31, 36, 16), '#4f8fbf', '#2f5f80');
+          px(c, '#8f8878', m - 30, Y + 47, 60, 3);
+          for (const [fx, col] of [[X + 6, '#e2476b'], [X + 12, '#f2c14e'], [X + Wd - 12, '#e2476b'], [X + Wd - 7, '#ffffff']] as [number, string][]) { px(c, '#3f7a3a', fx, Y + 52, 1, 4); px(c, col, fx - 1, Y + 50, 3, 2); }
           break;
         }
         default: { // 'pin': signpost for any new stop
-          const ph = (r as Landmark).placeholder;
-          px(c, '#7a5032', X + 7, Y + 7, 2, 9);
-          px(c, '#7a5032', X + 1, Y, 14, 10); px(c, '#f5ead2', X + 2, Y + 1, 12, 8);
-          if (ph) ['XXX', '..X', '.XX', '...', '.X.'].forEach((row, j) => [...row].forEach((ch, i) => ch === 'X' && px(c, '#c8463a', X + 6 + i, Y + 2 + j)));
-          else { px(c, '#c8463a', X + 6, Y + 2, 4, 4); px(c, '#c8463a', X + 7, Y + 6, 2, 2); px(c, '#fff', X + 7, Y + 3, 2, 2); }
+          shadow(c, X + 16, Y + 29, 8, 2);
+          px(c, OL, X + 14, Y + 12, 4, 17); px(c, '#7a5032', X + 15, Y + 12, 2, 17);
+          box(c, X + 3, Y, 26, 16, '#f5ead2'); px(c, '#7a5032', X + 3, Y + 14, 26, 2);
+          if (r.placeholder) glyphs(c, '?', X + 13, Y + 3, '#c8463a', 2);
+          else { px(c, '#c8463a', X + 12, Y + 3, 8, 7); px(c, '#c8463a', X + 14, Y + 10, 4, 3); px(c, '#fff', X + 14, Y + 5, 4, 3); }
         }
       }
     }
-    function drawTree(t: { x: number; y: number; type: string; v: number }) {
-      const X = t.x * T, Y = t.y * T, c = ctx;
-      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(X + 3, Y + 13, 10, 2);
-      if (t.type === 'palm') {
-        for (let i = 0; i < 6; i++) px(c, i % 2 ? '#7a5c3a' : '#8a6a44', X + 6 + Math.floor(i / 3), Y + 13 - i * 3, 3, 3);
-        px(c, '#3f8f3a', X + 2, Y - 4, 14, 2); px(c, '#3f8f3a', X + 5, Y - 7, 9, 2);
-        px(c, '#5aa848', X + 1, Y - 2, 4, 2); px(c, '#5aa848', X + 13, Y - 2, 4, 2); px(c, '#2f7030', X + 8, Y - 9, 3, 4);
-        px(c, '#6b4a2a', X + 8, Y - 2, 2, 2); px(c, '#6b4a2a', X + 10, Y - 1, 2, 2);
-      } else if (t.type === 'pine') {
-        px(c, '#5a3a26', X + 7, Y + 10, 2, 4);
-        px(c, '#2f5d3a', X + 1, Y + 4, 14, 7); px(c, '#3a6c45', X + 3, Y - 1, 10, 6);
-        px(c, '#2f5d3a', X + 5, Y - 5, 6, 5); px(c, '#3a6c45', X + 7, Y - 8, 2, 3);
-        px(c, '#4a8055', X + 2, Y + 5, 2, 2); px(c, '#4a8055', X + 4, Y, 2, 2);
-      } else {
-        const [col, dark, light] = [['#d9662b', '#b04a1f', '#f08a4a'], ['#e0a32e', '#b88320', '#f2c45a'], ['#b8432f', '#8e2f20', '#d65a44']][t.v];
-        px(c, '#5a3a26', X + 7, Y + 8, 2, 6);
-        px(c, col, X + 2, Y - 3, 12, 11); px(c, col, X + 4, Y - 5, 8, 2); px(c, col, X + 1, Y, 14, 5);
-        px(c, dark, X + 8, Y + 3, 6, 5); px(c, light, X + 4, Y - 2, 3, 2);
+    // moving bits drawn every frame on top of the cached art
+    function drawAnim(c: C2, r: Rect, now: number) {
+      const X = r.x * T, Y = r.y * T, Wd = r.w * T, m = X + Wd / 2;
+      if (r.kind === 'onsen') for (let i = 0; i < 4; i++) px(c, '#a8e8e2', m - 34 + i * 18 + (RM ? 0 : Math.floor(now / 300 + i) % 4), Y + 52 + (i % 2) * 8, 8, 1);
+      if (r.kind === 'common') {
+        const s = RM ? 0 : Math.floor(now / 500) % 6;
+        px(c, '#8ec5e6', m - 24 + s, Y + 24, 10, 1); px(c, '#8ec5e6', m + 8 - s, Y + 36, 12, 1);
+        const dx = RM ? 0 : Math.round(Math.sin(now / 1400) * 14);
+        const dk = (x: number, y: number, s2: number, col: string) => { blob(c, [[x, y + 2, 6 * s2, 3 * s2], [x + 4 * s2, y, 3 * s2, 3 * s2]], col, '#5a4a30'); px(c, '#f2a03a', x + 7 * s2, y + s2, 2, 1); };
+        dk(m - 6 + dx, Y + 26, 1.5, '#ffffff'); dk(m - 16 + dx, Y + 31, 1, '#f2d66a'); dk(m - 24 + dx, Y + 30, 1, '#f2d66a');
       }
     }
+    function drawTree(c: C2, t: Tree) {
+      const X = t.x * T, Y = t.y * T, cx = X + 16, base = Y + 28;
+      if (t.type === 'palm') {
+        shadow(c, cx, base + 1, 11, 3);
+        const lean = t.v - 1;
+        const seg: R4[] = []; for (let i = 0; i < 8; i++) seg.push([cx - 2 + Math.round(Math.sin(i / 3) * 2 * (lean || 1)), base - 4 - i * 4, 5, 5]);
+        blob(c, seg, '#8a6a44'); seg.forEach(([x, y]) => px(c, '#6b4f30', x, y, 5, 1));
+        const [tx, ty] = [seg[7][0] + 2, seg[7][1]];
+        const fronds: R4[] = [[tx - 14, ty - 2, 13, 4], [tx - 20, ty + 1, 8, 3], [tx - 23, ty + 4, 4, 3], [tx + 1, ty - 2, 13, 4], [tx + 12, ty + 1, 8, 3], [tx + 19, ty + 4, 4, 3],
+          [tx - 9, ty - 7, 8, 4], [tx - 13, ty - 10, 5, 3], [tx + 1, ty - 7, 8, 4], [tx + 8, ty - 10, 5, 3], [tx - 2, ty - 11, 4, 6]];
+        blob(c, fronds, '#4f9a3f', '#1f4a1c');
+        for (const [x, y, w] of fronds) { px(c, '#7cc25a', x, y, w, 1); }
+        px(c, '#2f6e2c', tx - 12, ty + 1, 10, 1); px(c, '#2f6e2c', tx + 3, ty + 1, 10, 1);
+        blob(c, [[tx - 3, ty + 2, 3, 3], [tx + 1, ty + 2, 3, 3]], '#6b4a2a');
+      } else if (t.type === 'pine') {
+        shadow(c, cx, base + 1, 12, 3);
+        pine(c, cx, base, 0.85 + t.v * 0.1);
+      } else {
+        shadow(c, cx, base + 1, 13, 3);
+        const [col, dark, light] = [['#d9662b', '#b04a1f', '#f08a4a'], ['#e0a32e', '#b88320', '#f2c45a'], ['#b8432f', '#8e2f20', '#d65a44']][t.v];
+        px(c, OL, cx - 3, base - 14, 6, 15); px(c, '#5a3a26', cx - 2, base - 14, 4, 14);
+        blob(c, [...ell(cx, Y - 2, 11, 10), ...ell(cx - 7, Y + 6, 8, 7), ...ell(cx + 7, Y + 6, 8, 7), ...ell(cx, Y + 9, 9, 6)], col);
+        c.fillStyle = dark; for (const [x, y, w, h] of [...ell(cx + 5, Y + 8, 7, 5)]) c.fillRect(x, y, w, h);
+        px(c, light, cx - 8, Y - 5, 4, 2); px(c, light, cx - 3, Y - 9, 3, 2); px(c, light, cx - 10, Y + 3, 2, 2);
+        px(c, dark, cx - 4, Y + 2, 2, 2); px(c, dark, cx + 2, Y - 3, 2, 2);
+      }
+    }
+    // pre-render every static object into its own little canvas
+    const PADX = 48, PADT = 96, PADB = 8;
+    function bake(w: number, h: number, draw: (c: C2) => void, ox: number, oy: number) {
+      const cv = document.createElement('canvas'); cv.width = w + PADX * 2; cv.height = h + PADT + PADB;
+      const c = cv.getContext('2d')!; c.translate(-ox + PADX, -oy + PADT); draw(c);
+      return cv;
+    }
+    const art = new Map<Rect | Tree, HTMLCanvasElement>();
+    for (const r of [...lms, ...decor]) art.set(r, bake(r.w * T, r.h * T, (c) => drawRect(c, r), r.x * T, r.y * T));
+    for (const t of trees) art.set(t, bake(T, T, (c) => drawTree(c, t), t.x * T, t.y * T));
+    const blit = (c: C2, o: Rect | Tree) => c.drawImage(art.get(o)!, o.x * T - PADX, o.y * T - PADT);
 
     // ───────────── State ─────────────
     const STORE = 'vh-passport-v1';
@@ -509,7 +711,17 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     let marker: { p: P; at: number } | null = null;
     const hearts: { x: number; y: number; at: number }[] = [];
     const steam: { x: number; y: number; at: number }[] = [];
-    const leaves = Array.from({ length: 10 }, (_, i) => ({ x: 25 * T + ((i * 37) % (11 * T)), y: (i * 53) % (PLAY * T), s: 0.3 + (i % 3) * 0.12, col: ['#d9662b', '#e0a32e', '#b8432f'][i % 3] }));
+    const leaves = Array.from({ length: 14 }, (_, i) => ({ x: 25 * T + ((i * 37 * 2) % (11 * T)), y: (i * 53 * 2) % WH, s: 0.5 + (i % 3) * 0.2, col: ['#d9662b', '#e0a32e', '#b8432f'][i % 3] }));
+
+    // camera: follows her, clamped to the world, and the passport bar never hides the bottom row
+    const cam = { x: 0, y: 0 };
+    let snapCam = true, lastCam = performance.now();
+    const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+    function updateCam(now: number, pX: number, pY: number) {
+      const tx = clamp(pX * T + T / 2 - VW / 2, 0, WW - VW), ty = clamp(pY * T + T / 2 - (VH - HUD) / 2, 0, WH - (VH - HUD));
+      const k = snapCam || RM ? 1 : 1 - Math.exp(-(now - lastCam) / 140);
+      cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; snapCam = false; lastCam = now;
+    }
 
     const dirTo = (a: P, b: P): Dir => (b.x > a.x ? 'right' : b.x < a.x ? 'left' : b.y > a.y ? 'down' : 'up');
     function tryStep(d: Dir) {
@@ -624,7 +836,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         S.cur = { ...spot }; S.from = { ...spot }; S.to = { ...spot }; S.moving = false; S.path = []; S.pending = null; marker = null;
         const o = Object.values(D).map((d) => ({ x: spot.x + d.x, y: spot.y + d.y })).find(walkable) ?? spot;
         S.otis = { ...o }; S.oFrom = { ...o }; S.oTo = { ...o };
-        arrived(); faceRect(l);
+        arrived(); faceRect(l); snapCam = true;
       }
       closeCard(false);
       openCard(l, btn);
@@ -638,7 +850,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
       const l = landmarkAt(f) ?? lms.find((x) => adjacentTo(S.cur, x));
       if (l && !S.moving) { faceRect(l); openCard(l, canvas); return; }
-      if (Math.abs(S.otis.x - S.cur.x) + Math.abs(S.otis.y - S.cur.y) <= 1) hearts.push({ x: S.otis.x * T + 8, y: S.otis.y * T, at: performance.now() });
+      if (Math.abs(S.otis.x - S.cur.x) + Math.abs(S.otis.y - S.cur.y) <= 1) hearts.push({ x: S.otis.x * T + 16, y: S.otis.y * T + 4, at: performance.now() });
     }
     canvas.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -650,15 +862,18 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     canvas.addEventListener('keyup', (e) => { const d = KEYS[e.code]; if (d) S.held = S.held.filter((x) => x !== d); });
     canvas.addEventListener('blur', () => { S.held = []; });
 
-    const tileFrom = (e: PointerEvent): P => {
+    // screen → world tile (null over the passport bar)
+    const tileFrom = (e: PointerEvent): P | null => {
       const r = canvas.getBoundingClientRect();
-      return { x: Math.floor(((e.clientX - r.left) / r.width) * COLS), y: Math.floor(((e.clientY - r.top) / r.height) * ROWS) };
+      const sx = ((e.clientX - r.left) / r.width) * VW, sy = ((e.clientY - r.top) / r.height) * VH;
+      if (sy > VH - HUD) return null;
+      return { x: Math.floor((sx + Math.round(cam.x)) / T), y: Math.floor((sy + Math.round(cam.y)) / T) };
     };
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       canvas.focus({ preventScroll: true });
       const p = tileFrom(e);
-      if (p.y >= PLAY) return;
+      if (!p || p.y >= PLAY) return;
       closeCard(false);
       const start = S.moving ? S.to : S.cur;
       const l = landmarkAt(p);
@@ -667,7 +882,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         if (path) { S.path = path; S.pending = l; marker = null; }
         return;
       }
-      if (p.x === S.otis.x && p.y === S.otis.y) { hearts.push({ x: p.x * T + 8, y: p.y * T, at: performance.now() }); return; }
+      if (p.x === S.otis.x && p.y === S.otis.y) { hearts.push({ x: p.x * T + 16, y: p.y * T + 4, at: performance.now() }); return; }
       const target = walkable(p) ? p : null;
       if (!target) return;
       const path = bfs(start, (q) => q.x === target.x && q.y === target.y);
@@ -675,27 +890,30 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     });
     canvas.addEventListener('pointermove', (e) => {
       const p = tileFrom(e);
-      canvas.style.cursor = landmarkAt(p) ? 'pointer' : 'default';
+      canvas.style.cursor = p && landmarkAt(p) ? 'pointer' : 'default';
     });
 
     // ───────────── Train (Karuizawa ⇄ Boston line, column 24) ─────────────
-    // Passes every PERIOD ms, alternating down / up. Purely scenery: no collisions.
-    const TRAIN = { PERIOD: 11000, RUN: 4200, LEN: 64 };
+    // Passes every PERIOD ms, alternating down / up. She waits for it at the crossing.
+    const TRAIN = { PERIOD: 11000, RUN: 4200, LEN: 128 };
     const smoke: { x: number; y: number; at: number }[] = [];
     let lastPuff = 0;
     function trainState(now: number) {
       if (RM) return null;
       const ph = now % TRAIN.PERIOD;
       if (ph > TRAIN.RUN) return null;
-      const p = ph / TRAIN.RUN, down = Math.floor(now / TRAIN.PERIOD) % 2 === 0, span = PLAY * T + TRAIN.LEN;
-      return { top: down ? -TRAIN.LEN + p * span : PLAY * T - p * span, down };
+      const p = ph / TRAIN.RUN, down = Math.floor(now / TRAIN.PERIOD) % 2 === 0, span = WH + TRAIN.LEN;
+      return { top: down ? -TRAIN.LEN + p * span : WH - p * span, down };
     }
     function drawTrain(top: number, down: boolean): P {
-      const c = ctx, x0 = 24 * T + 2;
+      // drawn in 16px units, scaled 2× like the characters
+      const c = ctx, x0 = 2;
+      c.save(); c.beginPath(); c.rect(24 * T, 0, T, WH); c.clip();
+      c.translate(24 * T, 0); c.scale(2, 2);
+      top /= 2;
       const segs: [string, number][] = [['loco', 24], ['car', 18], ['car', 18]];
-      let edge = down ? top + TRAIN.LEN : top; // front of the train
+      let edge = down ? top + TRAIN.LEN / 2 : top; // front of the train
       let chimney: P = { x: 0, y: 0 };
-      c.save(); c.beginPath(); c.rect(0, 0, canvas.width, PLAY * T); c.clip();
       segs.forEach(([kind, h], i) => {
         const sy = down ? edge - h : edge;
         c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x0 + 2, sy + 2, 12, h);
@@ -708,7 +926,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
           px(c, '#c2416f', x0 + 1, cab, 10, 8); px(c, '#f6a5c0', x0 + 2, cab + 1, 8, 2);
           const ch = down ? sy + h - 8 : sy + 4;
           px(c, '#111', x0 + 4, ch, 4, 4); px(c, '#4a4a4a', x0 + 5, ch + 1, 2, 2);
-          chimney = { x: x0 + 6, y: ch + 2 };
+          chimney = { x: 24 * T + (x0 + 6) * 2, y: (ch + 2) * 2 };
           const front = down ? sy + h - 1 : sy;
           px(c, '#7a2f50', x0, front, 12, 1); px(c, '#ffe27a', x0 + 5, front, 2, 1);
         } else {
@@ -727,7 +945,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       if (p.x !== 24) return false;
       const tr = trainState(performance.now());
       if (!tr) return false;
-      const pad = 22; // about one step of train travel, so she stops before it reaches her
+      const pad = 44; // about one step of train travel, so she stops before it reaches her
       return tr.top - pad < (p.y + 1) * T && tr.top + TRAIN.LEN + pad > p.y * T;
     }
     // Little speech bubble over her head
@@ -744,28 +962,37 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     function placeSay(now: number, pX: number, pY: number) {
       if (sayEl.hidden) return;
       if (now > sayUntil) { sayEl.hidden = true; return; }
-      sayEl.style.left = `${((pX * T + 8) / canvas.width) * 100}%`;
-      sayEl.style.top = `${((pY * T - 12) / canvas.height) * 100}%`;
+      sayEl.style.left = `${((pX * T + T / 2 - Math.round(cam.x)) / VW) * 100}%`;
+      sayEl.style.top = `${((pY * T + T - 54 - Math.round(cam.y)) / VH) * 100}%`;
     }
 
     // ───────────── Render ─────────────
     function render(now: number) {
       const c = ctx;
+      const k = S.moving ? S.t : 1;
+      const pX = S.from.x + (S.to.x - S.from.x) * k, pY = S.from.y + (S.to.y - S.from.y) * k;
+      const oX = S.oFrom.x + (S.oTo.x - S.oFrom.x) * k, oY = S.oFrom.y + (S.oTo.y - S.oFrom.y) * k;
+      updateCam(now, pX, pY);
+      const cx0 = Math.round(cam.x), cy0 = Math.round(cam.y);
+      const onScreen = (x: number, y: number, w: number, h: number) => x + w > cx0 - 8 && x < cx0 + VW + 8 && y + h > cy0 - 8 && y < cy0 + VH + 8;
+
+      c.save(); c.translate(-cx0, -cy0);
       c.drawImage(ground, 0, 0);
 
       // water shimmer
+      const ph = RM ? 0 : Math.floor(now / 450);
       for (const w of waterTiles) {
-        const ph = RM ? 0 : Math.floor(now / 450);
+        if (!onScreen(w.x * T, w.y * T, T, T)) continue;
         const v = (hash(w.x, w.y) + ph) % 4;
-        px(c, grid[w.y][w.x] === 'V' ? '#8cc6c6' : w.x <= 12 ? '#9cc4b0' : '#9ad7ee', w.x * T + ((v * 5) % 11), w.y * T + 4 + v * 2, 4, 1);
+        px(c, grid[w.y][w.x] === 'V' ? '#8cc6c6' : w.x <= 12 && w.y >= 14 ? '#9cc4b0' : '#9ad7ee', w.x * T + 4 + ((v * 7) % 20), w.y * T + 12 + v * 4, 6, 1);
       }
 
       // Angkor's reflection in the moat
       for (const l of lms.filter((x) => x.kind === 'angkor')) {
-        const ry = (l.y + l.h) * T, cx = l.x * T + (l.w * T) / 2;
-        c.fillStyle = 'rgba(232,200,140,0.22)';
-        for (const [dx, w, hgt] of [[-35, 8, 9], [-19, 10, 14], [0, 13, 22], [19, 10, 14], [35, 8, 9]]) c.fillRect(Math.round(cx + dx - w / 2), ry + 1, w, hgt);
-        c.fillStyle = 'rgba(232,200,140,0.12)'; c.fillRect(l.x * T + 6, ry + 1, l.w * T - 12, 4);
+        const ry = (l.y + l.h) * T, mx = l.x * T + (l.w * T) / 2;
+        c.fillStyle = 'rgba(232,200,140,0.2)';
+        for (const [dx, w, hgt] of [[-88, 14, 14], [-52, 18, 24], [0, 26, 36], [52, 18, 24], [88, 14, 14]]) c.fillRect(Math.round(mx + dx - w / 2), ry + 2, w, hgt);
+        c.fillStyle = 'rgba(232,200,140,0.1)'; c.fillRect(l.x * T + 6, ry + 2, l.w * T - 12, 6);
       }
 
       // the train, on its rails
@@ -773,46 +1000,44 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       if (tr) {
         const ch = drawTrain(tr.top, tr.down);
         if (now - lastPuff > 110) { smoke.push({ x: ch.x, y: ch.y, at: now }); lastPuff = now; }
-        const on = Math.floor(now / 300) % 2 === 0;
-        px(c, on ? '#ff4b3a' : '#5a1a14', 24 * T - 3, PATH_Y * T - 3, 2, 2);
-        px(c, on ? '#5a1a14' : '#ff4b3a', 25 * T + 1, (PATH_Y + 1) * T + 1, 2, 2);
+      }
+      // crossing signals
+      const on = tr && Math.floor(now / 300) % 2 === 0;
+      for (const [sx, sy] of [[24 * T - 8, PATH_Y * T - 22], [25 * T + 2, (PATH_Y + 1) * T - 2]]) {
+        px(c, OL, sx + 2, sy, 3, 22); px(c, '#e8e6e0', sx + 3, sy, 1, 22);
+        box(c, sx, sy - 6, 7, 6, '#2b2b2b'); px(c, tr ? (on ? '#ff4b3a' : '#5a1a14') : '#5a1a14', sx + 1, sy - 5, 2, 2); px(c, tr ? (on ? '#5a1a14' : '#ff4b3a') : '#5a1a14', sx + 4, sy - 5, 2, 2);
       }
 
       // everything with depth, sorted by the y of its base
       const objs: { y: number; draw: () => void }[] = [];
-      for (const t of trees) objs.push({ y: (t.y + 1) * T, draw: () => drawTree(t) });
-      for (const r of [...lms, ...decor]) objs.push({ y: (r.y + r.h) * T, draw: () => drawRect(r, now) });
-      const k = S.moving ? S.t : 1;
-      const pX = S.from.x + (S.to.x - S.from.x) * k, pY = S.from.y + (S.to.y - S.from.y) * k;
-      const oX = S.oFrom.x + (S.oTo.x - S.oFrom.x) * k, oY = S.oFrom.y + (S.oTo.y - S.oFrom.y) * k;
-      const step = S.moving && Math.floor(now / 110) % 2 === 1;
+      for (const t of trees) if (onScreen(t.x * T - 32, t.y * T - 48, T + 64, T + 56)) objs.push({ y: (t.y + 1) * T, draw: () => blit(c, t) });
+      for (const r of [...lms, ...decor]) if (onScreen(r.x * T - PADX, r.y * T - PADT, r.w * T + PADX * 2, r.h * T + PADT)) objs.push({ y: (r.y + r.h) * T, draw: () => { blit(c, r); drawAnim(c, r, now); } });
+      const step = S.moving && Math.floor(now / 120) % 2 === 1;
       objs.push({ y: (oY + 1) * T - 0.5, draw: () => {
-        c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(Math.round(oX * T) + 3, Math.round(oY * T) + 14, 10, 2);
-        sprite(step ? OTIS_B : OTIS_A, OTIS_PAL, Math.round(oX * T), Math.round(oY * T) + 3, S.oDir === 'left');
+        const X = Math.round(oX * T), Y = Math.round(oY * T) + T - 25;
+        shadow(c, X + 16, Y + 23, 11, 3, 0.2);
+        sprite(step ? OTIS_B : OTIS_A, OTIS_PAL, X, Y, S.oDir === 'left');
       } });
       objs.push({ y: (pY + 1) * T, draw: () => {
-        const X = Math.round(pX * T), Y = Math.round(pY * T) - 9;
-        c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(X + 4, Y + 23, 8, 2);
+        const X = Math.round(pX * T), Y = Math.round(pY * T) + T - 49;
+        shadow(c, X + 16, Y + 47, 10, 3, 0.25);
         const head = S.dir === 'up' ? HEAD_BACK : S.dir === 'down' ? HEAD_FRONT : HEAD_SIDE;
         const body = S.dir === 'up' ? BODY_BACK : S.dir === 'down' ? BODY_FRONT : BODY_SIDE;
         const flip = S.dir === 'left';
-        sprite(head, PAL, X, Y, flip); sprite(body, PAL, X, Y + 10, flip); sprite(step ? LEGS_WALK : LEGS_STAND, PAL, X, Y + 17, flip);
+        sprite(head, PAL, X, Y, flip); sprite(body, PAL, X, Y + 20, flip); sprite(step ? LEGS_WALK : LEGS_STAND, PAL, X, Y + 34, flip);
       } });
       objs.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
-      placeSay(now, pX, pY);
 
       // train smoke: puffs grow, drift east and fade
-      c.save(); c.beginPath(); c.rect(0, 0, canvas.width, PLAY * T); c.clip();
       for (let i = smoke.length - 1; i >= 0; i--) {
         const p = smoke[i], age = (now - p.at) / 1500;
         if (age > 1) { smoke.splice(i, 1); continue; }
-        const r = Math.round(3 + age * 8), x = Math.round(p.x + age * 16 - r / 2), y = Math.round(p.y - age * 6 - r / 2);
+        const r = Math.round(5 + age * 14), x = Math.round(p.x + age * 30 - r / 2), y = Math.round(p.y - age * 12 - r / 2);
         c.fillStyle = `rgba(250,250,250,${0.85 * (1 - age)})`;
-        c.fillRect(x + 1, y, r - 2, r); c.fillRect(x, y + 1, r, r - 2);
+        c.fillRect(x + 2, y, r - 4, r); c.fillRect(x, y + 2, r, r - 4);
         c.fillStyle = `rgba(170,170,175,${0.5 * (1 - age)})`;
-        c.fillRect(x + 1, y + r - 2, r - 2, 1);
+        c.fillRect(x + 2, y + r - 3, r - 4, 2);
       }
-      c.restore();
 
       // atmosphere: lanterns, konbini glow, steam, mist, leaves, golden hour
       const glow = (x: number, y: number, r: number, rgb: string, a: number) => {
@@ -823,54 +1048,50 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       const flick = (i: number) => (RM ? 0.4 : 0.32 + 0.12 * Math.sin(now / 130 + i * 2.1));
       for (const l of lms) {
         const X = l.x * T, Y = l.y * T;
-        if (l.kind === 'foodstalls') [[8, 13], [23, 13], [40, 13], [55, 13]].forEach(([dx, dy], i) => glow(X + dx, Y + dy, 14, '255,180,80', flick(i)));
-        if (l.kind === 'konbini') glow(X + 24, Y + 34, 40, '255,250,210', RM ? 0.3 : 0.26 + 0.04 * Math.sin(now / 700));
-        if (l.kind === 'onsen' && !RM) {
-          if (Math.random() < 0.25) steam.push({ x: X + 12 + Math.random() * (l.w * T - 24), y: Y + 30, at: now });
-        }
+        if (l.kind === 'foodstalls') [[18, 28], [44, 28], [82, 28], [108, 28]].forEach(([dx, dy], i) => glow(X + dx, Y + dy, 22, '255,180,80', flick(i)));
+        if (l.kind === 'konbini') glow(X + 48, Y + 70, 70, '255,250,210', RM ? 0.3 : 0.24 + 0.04 * Math.sin(now / 700));
+        if (l.kind === 'onsen' && !RM && Math.random() < 0.35) steam.push({ x: X + l.w * T / 2 - 44 + Math.random() * 88, y: Y + 58 + (Math.random() - 0.5) * 20, at: now });
       }
       for (let i = steam.length - 1; i >= 0; i--) {
         const s = steam[i], age = (now - s.at) / 1800;
         if (age > 1) { steam.splice(i, 1); continue; }
         c.fillStyle = `rgba(255,255,255,${0.5 * (1 - age)})`;
-        c.fillRect(Math.round(s.x + Math.sin(age * 6 + s.x) * 3), Math.round(s.y - age * 30), 2, 2);
+        c.fillRect(Math.round(s.x + Math.sin(age * 6 + s.x) * 5), Math.round(s.y - age * 50), 3, 3);
       }
       // Karuizawa mist
-      c.save(); c.beginPath(); c.rect(13 * T, 0, 11 * T, PLAY * T); c.clip();
+      c.save(); c.beginPath(); c.rect(13 * T, 0, 11 * T, WH); c.clip();
       for (let i = 0; i < 6; i++) {
-        const span = 11 * T + 120;
-        const x = 13 * T - 60 + ((i * 71 + (RM ? 0 : now * 0.006 * (i % 2 ? 1 : 0.6))) % span);
-        c.fillStyle = 'rgba(236,243,246,0.13)';
-        c.beginPath(); c.ellipse(x, 30 + i * 44, 52, 9, 0, 0, Math.PI * 2); c.fill();
+        const span = 11 * T + 240;
+        const x = 13 * T - 120 + ((i * 142 + (RM ? 0 : now * 0.012 * (i % 2 ? 1 : 0.6))) % span);
+        c.fillStyle = 'rgba(236,243,246,0.12)';
+        c.beginPath(); c.ellipse(x, 60 + i * 88, 104, 18, 0, 0, Math.PI * 2); c.fill();
       }
       c.restore();
       // Boston leaves
       if (!RM) for (const lf of leaves) {
-        lf.y += lf.s; lf.x += Math.sin((now / 600) + lf.y / 20) * 0.25;
-        if (lf.y > PLAY * T) { lf.y = -4; lf.x = 25 * T + Math.random() * 11 * T; }
-        px(c, lf.col, lf.x, lf.y, 2, 1);
+        lf.y += lf.s; lf.x += Math.sin((now / 600) + lf.y / 40) * 0.4;
+        if (lf.y > WH) { lf.y = -6; lf.x = 25 * T + Math.random() * 11 * T; }
+        px(c, lf.col, lf.x, lf.y, 3, 2);
       }
-      // Phnom Penh golden hour
-      const gh = c.createLinearGradient(0, 0, 0, PLAY * T);
-      gh.addColorStop(0, 'rgba(255,196,110,0.20)'); gh.addColorStop(1, 'rgba(255,140,70,0.08)');
-      c.fillStyle = gh; c.fillRect(0, 0, 12 * T + 8, PLAY * T);
-      // Boston autumn warmth
-      c.fillStyle = 'rgba(255,150,60,0.05)'; c.fillRect(25 * T, 0, 11 * T, PLAY * T);
+      // Phnom Penh golden hour + Boston autumn warmth
+      const gh = c.createLinearGradient(0, 0, 0, WH);
+      gh.addColorStop(0, 'rgba(255,196,110,0.18)'); gh.addColorStop(1, 'rgba(255,140,70,0.07)');
+      c.fillStyle = gh; c.fillRect(0, 0, 12 * T + 16, WH);
+      c.fillStyle = 'rgba(255,150,60,0.05)'; c.fillRect(25 * T, 0, 11 * T, WH);
 
-      // landmark glows + stamps
+      // landmark sparkles + stamps
       lms.forEach((l, i) => {
-        const X = l.x * T, Y = l.y * T, Wd = l.w * T, H = l.h * T;
+        const X = l.x * T, Y = l.y * T, Wd = l.w * T;
+        const top = l.kind === 'angkor' ? Y - 34 : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y + 2 : Y - 6;
         if (!stamps.has(l.id)) {
-          const a = RM ? 0.7 : 0.45 + 0.35 * Math.sin(now / 380 + i);
-          c.strokeStyle = `rgba(255,226,122,${a})`; c.lineWidth = 1;
-          c.strokeRect(X - 1.5, Y - 1.5, Wd + 3, H + 3);
-          const by = Y - 7 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 1.5));
-          const sx = X + Wd / 2;
-          px(c, `rgba(255,240,160,${0.6 + a * 0.4})`, sx - 1, by - 2, 2, 6); px(c, `rgba(255,240,160,${0.6 + a * 0.4})`, sx - 3, by, 6, 2);
+          const a = RM ? 0.8 : 0.55 + 0.35 * Math.sin(now / 380 + i);
+          const by = top - 8 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 2)), sx = X + Wd / 2;
+          const col = `rgba(255,236,140,${a})`;
+          px(c, col, sx - 1, by - 5, 3, 13); px(c, col, sx - 6, by, 13, 3); px(c, `rgba(255,255,255,${a})`, sx - 1, by, 3, 3);
         } else {
-          const sx = X + Wd - 4, sy = Y - 2;
-          px(c, '#c8463a', sx - 3, sy - 2, 7, 5); px(c, '#c8463a', sx - 2, sy - 3, 5, 7);
-          px(c, '#fff', sx - 1, sy + 1); px(c, '#fff', sx, sy + 2); px(c, '#fff', sx + 1, sy + 1); px(c, '#fff', sx + 2, sy);
+          const sx = X + Wd / 2, sy = top - 6;
+          blob(c, ell(sx, sy, 7, 7), '#c8463a', '#7a2a22');
+          px(c, '#fff', sx - 3, sy, 2, 2); px(c, '#fff', sx - 1, sy + 2, 2, 2); px(c, '#fff', sx + 1, sy, 2, 2); px(c, '#fff', sx + 3, sy - 2, 2, 2);
         }
       });
 
@@ -878,25 +1099,30 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       if (marker) {
         const age = (now - marker.at) / 600;
         if (age > 1 && !S.path.length) marker = null;
-        else { const X = marker.p.x * T, Y = marker.p.y * T; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.strokeRect(X + 3.5, Y + 3.5, 9, 9); }
+        else { const X = marker.p.x * T, Y = marker.p.y * T; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.strokeRect(X + 7, Y + 7, 18, 18); }
       }
       // "!" bubble when something can be inspected
       if (!cardOpen && !S.moving) {
         const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
         if (landmarkAt(f) || lms.some((x) => adjacentTo(S.cur, x))) {
-          const X = Math.round(pX * T) + 4, Y = Math.round(pY * T) - 22 + (RM ? 0 : Math.round(Math.sin(now / 200)));
-          px(c, '#2b1d17', X - 1, Y - 1, 10, 11); px(c, '#fff', X, Y, 8, 9); px(c, '#c8463a', X + 3, Y + 1, 2, 5); px(c, '#c8463a', X + 3, Y + 7, 2, 1);
+          const X = Math.round(pX * T) + 8, Y = Math.round(pY * T) + T - 74 + (RM ? 0 : Math.round(Math.sin(now / 200) * 2));
+          box(c, X, Y, 16, 18, '#fff'); px(c, '#c8463a', X + 6, Y + 3, 4, 9); px(c, '#c8463a', X + 6, Y + 13, 4, 3);
         }
       }
       // hearts for Otis
       for (let i = hearts.length - 1; i >= 0; i--) {
         const h = hearts[i], age = (now - h.at) / 1000;
         if (age > 1) { hearts.splice(i, 1); continue; }
-        const X = Math.round(h.x - 3), Y = Math.round(h.y - 4 - age * 14);
+        const X = Math.round(h.x - 5), Y = Math.round(h.y - 8 - age * 24);
         c.globalAlpha = 1 - age;
-        px(c, '#e2476b', X, Y, 2, 2); px(c, '#e2476b', X + 3, Y, 2, 2); px(c, '#e2476b', X, Y + 1, 5, 2); px(c, '#e2476b', X + 1, Y + 3, 3, 1); px(c, '#e2476b', X + 2, Y + 4, 1, 1);
+        px(c, '#e2476b', X, Y, 4, 4); px(c, '#e2476b', X + 6, Y, 4, 4); px(c, '#e2476b', X, Y + 2, 10, 4); px(c, '#e2476b', X + 2, Y + 6, 6, 2); px(c, '#e2476b', X + 4, Y + 8, 2, 2);
         c.globalAlpha = 1;
       }
+      c.restore();
+      placeSay(now, pX, pY);
+
+      // passport bar background
+      px(c, '#2b2420', 0, VH - HUD, VW, HUD); px(c, '#4a3a30', 0, VH - HUD, VW, 2);
     }
 
     // ───────────── Loop (pauses when the map is off-screen) ─────────────
@@ -934,14 +1160,14 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   .mw__stage { position: relative; }
   .mw__screen { position: relative; border-radius: 10px; overflow: hidden; border: 3px solid #1a1512; }
   .mw__screen canvas {
-    display: block; width: 100%; height: auto; aspect-ratio: 36 / 20;
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
     image-rendering: pixelated; image-rendering: crisp-edges; background: #2b2420; touch-action: manipulation;
   }
   .mw__screen canvas:focus-visible { outline: 3px solid var(--ochre); outline-offset: -3px; }
 
-  /* Passport: sits on the bottom two tile rows of the canvas */
+  /* Passport: sits on the dark bar at the bottom of the canvas (44 of 432 px) */
   .mw__passport {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 10%;
+    position: absolute; left: 0; right: 0; bottom: 0; height: 10.2%;
     display: flex; align-items: center; gap: clamp(0.35rem, 1.6vw, 1rem); padding: 0 2%;
     font: clamp(0.5rem, 1.15vw, 0.74rem) var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #cdbfae;
     pointer-events: none;
