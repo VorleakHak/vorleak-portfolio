@@ -97,7 +97,7 @@ export const hero = {
   headline: 'I turn how people think into',
   headlineEndings: ['products they love to use.', 'interfaces that feel effortless.', 'brands they remember.'],
   /** One-line welcome on the home page (the full bio lives on the About page) */
-  intro: "Welcome in! I'm a Tufts junior in Human Factors Psychology (HCI), designing for the people on the other side of the screen: understand them, imagine what's possible, then build it.",
+  intro: "Welcome in! I'm a Tufts junior in Human Factors Psychology (HCI). I talk to the people I'm designing for, sketch in Figma, then build it so they can try it.",
   /** Shown right under the headline */
   focus: ['Product design', 'UX', 'Marketing & brand'],
   subhead: [
@@ -144,7 +144,7 @@ export const home = {
 
 export const about = {
   paragraphs: [
-    "I'm a junior at Tufts studying Human Factors Psychology (HCI), and I care about design that makes a real difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S. My approach: understand people, imagine what's possible, then build it.",
+    "I'm a junior at Tufts studying Human Factors Psychology (HCI), and I care about design that makes a real difference in people's lives. Raised in Phnom Penh, I've lived in Japan and now the U.S., and moving between them taught me that what feels intuitive depends on who's using it. So I start by talking to people: front desk staff at a nonprofit, players of my memory game. Then I sketch in Figma and build in HTML, CSS and JavaScript, so people can react to something real.",
   ],
   headshot: {
     src: '/images/headshot.jpg',
@@ -188,14 +188,14 @@ export const caseStudies: CaseStudy[] = [
       alt: '',
     },
     tldr: {
-      problem: 'A nonprofit’s front door was fully manual: no standard intake, no way to flag urgent cases, and real language and literacy barriers.',
-      did: 'Led the project and client relationship, and designed a bilingual touchscreen kiosk plus an equal paper path, tested against five success criteria.',
-      outcome: 'Launched June 2026. Both are in daily use and integrated with the organization’s Salesforce CRM; every test user finished without help.',
+      problem: 'A busy nonprofit’s front door was fully manual, with no way to flag urgent cases.',
+      did: 'Led the project and designed a bilingual kiosk plus an equal paper form.',
+      outcome: 'Launched June 2026 and in daily use, connected to their Salesforce CRM.',
     },
     snapshot: [
       { label: 'Role', value: 'Project Manager / Client Communication Manager & Designer' },
       { label: 'Client', value: 'La Colaborativa, Chelsea, MA' },
-      { label: 'Context', value: 'ENP 161 Human Factors Product Design, client project' },
+      { label: 'Context', value: 'Human factors product design course, client project' },
       { label: 'Timeline', value: 'Jan – June 2026' },
       { label: 'Methods', value: 'Site visit, staff interviews, document + literature review, personas, usability testing' },
       { label: 'Tools', value: 'Figma (kiosk prototype), CAD (kiosk stand), print form design' },
@@ -208,21 +208,17 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'La Colaborativa is a Latina-led nonprofit in Chelsea, Massachusetts that has served the Latinx immigrant community since 1988. Housing, food, immigration, legal, and healthcare support all start at one front door, with up to 500 walk-ins a day.',
+            text: 'La Colaborativa is a Latina-led nonprofit in Chelsea, Massachusetts. Housing, food, immigration, legal, and healthcare support all start at **one front door, with up to 500 walk-ins a day.**',
           },
           {
             type: 'p',
-            text: 'That front door was entirely manual. There was no standard way to capture information, no way to flag the most urgent cases, and no reliable link to the organization’s database. An earlier form-based process had been abandoned because it was too slow under pressure.',
+            text: 'That front door was entirely manual: **no standard intake, no way to flag urgent cases,** and no link to their database. An earlier form had been dropped because it was too slow.',
           },
           {
             type: 'callout',
             tone: 'insight',
             title: 'The constraint',
             text: 'People arrive in crisis and staff have almost no margin, so a slow or confusing intake isn’t an inconvenience. It’s a barrier to getting help.',
-          },
-          {
-            type: 'p',
-            text: 'We set four goals: reduce front desk burden, improve accessibility, flag urgency at first contact, and build toward integration with the database staff already use.',
           },
         ],
       },
@@ -231,26 +227,21 @@ export const caseStudies: CaseStudy[] = [
         heading: 'Users & research',
         blocks: [
           {
-            type: 'list',
-            items: [
-              'Site visit: observed the intake area, the outdoor entry space, the front desk workflow in real time, and how people were feeling as they arrived.',
-              'Semi-structured interviews with front desk staff and case managers. The open format surfaced pain points a survey would have missed.',
-              'Review of internal triage documentation covering more than a dozen service tracks.',
-              'Literature review: human factors, Universal Design, crisis communication, and medical triage models.',
-            ],
+            type: 'p',
+            text: 'We **visited the site, interviewed front desk staff and case managers,** and read their triage documents. Four things stood out:',
           },
           {
             type: 'cards',
             items: [
-              { title: 'Intake is emotionally high-stakes', text: 'Staff calm people down one by one. The process itself gave them no help, so the effort fell on people instead of the system.' },
-              { title: 'Language and literacy are barriers', text: 'Many community members can’t complete a text-heavy form, on paper or on screen, without icons, visuals, and translated content.' },
-              { title: 'Urgency relied on intuition', text: 'Nothing at intake separated an emergency from a routine visit, often during several conversations at once.' },
-              { title: 'Trust comes first', text: 'People who feel disoriented or watched at check-in are less likely to engage with services at all.' },
+              { title: 'Intake is emotional', text: 'Staff calmed people down one by one, with no help from the process.' },
+              { title: 'Language and literacy', text: 'A text-heavy form, on paper or on screen, shuts many people out.' },
+              { title: 'Urgency was a guess', text: 'Nothing separated an emergency from a routine visit.' },
+              { title: 'Trust comes first', text: 'People who feel watched at check-in are less likely to come back.' },
             ],
           },
           {
             type: 'p',
-            text: 'We turned the research into three personas: a Spanish-speaking single mother with limited tech comfort who wants to feel heard and guided; a bilingual 18-year-old, first-generation student who is wary of sharing personal data; and a front desk staff member who wants to move people to the right service faster.',
+            text: 'We designed for **three personas:** a Spanish-speaking mother new to technology, a bilingual 18-year-old wary of sharing data, and a front desk staff member trying to move people faster.',
           },
         ],
       },
@@ -259,16 +250,11 @@ export const caseStudies: CaseStudy[] = [
         heading: 'Process',
         blocks: [
           {
-            type: 'p',
-            text: 'As project manager, I kept the project on track and was the bridge between La Colaborativa and our team:',
-          },
-          {
-            type: 'list',
+            type: 'cards',
             items: [
-              'Ran weekly communication with 5+ client and project team members, turning community needs and staff feedback into design requirements.',
-              'Designed and refined 15–20 bilingual "Calmline" communication templates, written for clarity, trust, and a clear next step.',
-              'Folded user feedback and testing insights back into the intake flow.',
-              'Led the June 2026 launch: met with La Colaborativa staff to walk them through the paper form and kiosk and guide them through the switch to the new intake process.',
+              { title: 'Bridge to the client', text: 'Ran weekly check-ins and turned staff feedback into design requirements.' },
+              { title: 'Words that calm', text: 'Wrote 15–20 bilingual “Calmline” messages, each with a clear next step.' },
+              { title: 'Led the launch', text: 'Trained staff on the form and kiosk in June 2026.' },
             ],
           },
           {
@@ -290,7 +276,7 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'Before designing screens, we mapped the kiosk flow: one shared start (language, then self-serve or audio help), a split for new and returning visitors, and urgency asked early on both paths.',
+            text: 'Before designing screens, we mapped the flow: **language first, then new or returning, with urgency asked early** on both paths.',
           },
           {
             type: 'figures',
@@ -306,7 +292,7 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'Reviewing the first paper prototype surfaced six problems. Each one changed the design:',
+            text: 'Reviewing the first paper form surfaced **six problems.** Each one changed the design:',
           },
           {
             type: 'cards',
@@ -410,7 +396,7 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'The kiosk itself is a freestanding iPad stand. We set the screen at 4.5 feet so it’s reachable for older adults, shorter clients, and parents with kids. Version 2 routes the charging cable through a hollow pole, so it can’t be tripped over or unplugged.',
+            text: 'The kiosk is a freestanding iPad stand, with the screen at **4.5 feet so everyone can reach it.** Version 2 hides the cable inside the pole.',
           },
           {
             type: 'figures',
@@ -441,11 +427,11 @@ export const caseStudies: CaseStudy[] = [
             type: 'callout',
             tone: 'insight',
             title: 'In use today',
-            text: 'Launched in June 2026. La Colaborativa adopted both the paper form and the kiosk, and integrated intake with its Salesforce CRM. The organization reports a smoother front desk and more efficient work for staff.',
+            text: 'Launched in June 2026. La Colaborativa uses both the paper form and the kiosk, connected to its Salesforce CRM, and reports a smoother front desk.',
           },
           {
             type: 'p',
-            text: 'Before launch, we usability-tested both prototypes against five success criteria we set up front, using persona-based scenarios: both client personas on each format, and the staff persona reviewing what came in.',
+            text: 'Before launch, we tested both versions against **five success criteria** we set up front.',
           },
           {
             type: 'stats',
@@ -477,12 +463,10 @@ export const caseStudies: CaseStudy[] = [
           {
             type: 'callout',
             tone: 'decision',
-            title: 'Gaps testing exposed',
+            title: 'What testing changed',
             items: [
-              'Typing open answers on a touchscreen was hard under stress. Lean on audio and selection over free text.',
-              'The employment question confused people with informal work. Reword the options.',
-              'The paper form needs a timestamp field for staff.',
-              'The prototypes had no live Salesforce connection. The launched version now feeds intake directly into La Colaborativa’s Salesforce CRM.',
+              'Typing under stress was hard, so we leaned on audio and tap-to-select.',
+              'We reworded the employment question for people with informal work.',
             ],
           },
         ],
@@ -495,7 +479,7 @@ export const caseStudies: CaseStudy[] = [
   {
     slug: 'memory-lab',
     title: 'The Memory Lab',
-    shortTitle: 'PSY 53 · Learning game',
+    shortTitle: 'Learning game',
     oneLiner:
       'A browser game where you catch your own memory in the act, then learn why it happened.',
     tags: ['Product design', 'Game design', 'Built & shipped'],
@@ -512,13 +496,13 @@ export const caseStudies: CaseStudy[] = [
       alt: '',
     },
     tldr: {
-      problem: 'Memory effects are easy to define and hard to believe, until you catch your own brain doing them.',
-      did: 'Prototyped in Figma, then designed and built a browser game of six experiments where the player’s own results are the lesson.',
-      outcome: 'Shipped live. 25 people played it and the project earned an A+. The most common reaction was surprise at their own memory.',
+      problem: 'Memory effects are easy to read about and hard to believe.',
+      did: 'Designed in Figma, then built a six-experiment browser game myself.',
+      outcome: 'Live and playable. 25 people played, and most were surprised by their own results.',
     },
     snapshot: [
       { label: 'Role', value: 'Solo researcher, designer & builder' },
-      { label: 'Context', value: 'Final project for PSY 53, Tufts' },
+      { label: 'Context', value: 'Class final project, Tufts' },
       { label: 'Timeline', value: 'Jan – May 2026' },
       { label: 'Format', value: 'Interactive browser game, 6 experiments' },
       { label: 'Tools', value: 'Figma + Figma Make (prototype); HTML, CSS, JavaScript; GitHub Pages' },
@@ -531,15 +515,11 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Memory is the part of psychology I find most fascinating: how much we forget, how confidently we misremember, and how little of it we notice. The Memory Lab started as my final project for PSY 53 and became one of my passion projects.',
+            text: 'Memory is the part of psychology I find most fascinating: how much we forget, and how confidently we misremember. This started as a class project and became a passion project.',
           },
           {
             type: 'p',
-            text: 'Memory research is full of effects that are easy to define and hard to believe: you remember the start and end of a list better than the middle, and a false statement starts to feel true just because you’ve seen it before.',
-          },
-          {
-            type: 'p',
-            text: 'Reading about an effect is not the same as noticing it in yourself. I wanted to build something where the player’s own results are the lesson.',
+            text: 'But **reading about a memory effect isn’t the same as noticing it in yourself.** I wanted the player’s own results to be the lesson.',
           },
         ],
       },
@@ -549,7 +529,7 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'The learner: a student meeting these concepts for the first time, with a few minutes to spare and no patience for a lecture.',
+            text: 'The player: **a student with a few minutes to spare and no patience for a lecture.**',
           },
           {
             type: 'callout',
@@ -559,7 +539,7 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'I had 25 people play it, which let me see whether the “catch yourself” moment actually happened outside my own head.',
+            text: '**25 people played it,** so I could see whether the “catch yourself” moment happened for people other than me.',
           },
         ],
       },
@@ -569,19 +549,11 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'I prototyped the whole experience in Figma before writing any code. Planning up front kept the scope realistic for one semester:',
-          },
-          {
-            type: 'list',
-            items: [
-              'A screen-by-screen build guide and a flowchart of how players move through the lab.',
-              'A color palette and typography system, so every experiment feels like part of one product.',
-              'A component plan: reusable pieces (cards, progress bars, results screens) instead of six one-off designs.',
-            ],
+            text: 'I **prototyped everything in Figma before writing code,** with a flowchart, one color and type system, and reusable components instead of six one-off designs.',
           },
           {
             type: 'p',
-            text: 'I picked six classic memory effects and grouped them into three “folders,” so the lab feels explorable rather than like a test:',
+            text: 'Six classic memory effects, grouped into folders so the lab feels like exploring, not a test:',
           },
           {
             type: 'cards',
@@ -654,17 +626,6 @@ export const caseStudies: CaseStudy[] = [
               },
             ],
           },
-          {
-            type: 'callout',
-            tone: 'insight',
-            title: 'The product thinking underneath',
-            items: [
-              'Learn by doing: the experiment is the lesson, not decoration on top of it.',
-              'Bite-sized: one concept per experiment, a few minutes each.',
-              'Tight feedback loop: play → your results → reveal, every time.',
-              'Shipped: a live, playable game anyone can open in a browser.',
-            ],
-          },
         ],
       },
       {
@@ -675,7 +636,6 @@ export const caseStudies: CaseStudy[] = [
             type: 'stats',
             items: [
               { value: '25', label: 'people played it' },
-              { value: 'A+', label: 'final project grade' },
               { value: '6', label: 'experiments across 3 areas of memory' },
               { value: 'Live', label: 'shipped on GitHub Pages' },
             ],
@@ -684,7 +644,7 @@ export const caseStudies: CaseStudy[] = [
             type: 'callout',
             tone: 'insight',
             title: 'What players said',
-            text: 'The most common reaction was surprise: players were caught off guard by how their own memory was tricking them, which is exactly the moment the game was designed to create.',
+            text: 'The most common reaction was surprise at how their own memory tricked them. That’s exactly the moment I designed for.',
           },
         ],
       },
@@ -711,9 +671,9 @@ export const caseStudies: CaseStudy[] = [
       ratio: '16 / 9',
     },
     tldr: {
-      problem: 'A VR system widens field of view by 50–60%. The open question: can people stay oriented, accurate, and comfortable using it?',
-      did: 'Designed and ran an IRB-approved user study: randomized timed trials, pre/post surveys, and comfort checks at every break.',
-      outcome: '3+ sessions run, 10+ trials analyzed, and 5+ UX recommendations shaping the team’s priorities. Testing continues this semester.',
+      problem: 'Can people use a VR view 50–60% wider than normal without getting lost or sick?',
+      did: 'Designed and ran an IRB-approved user study with timed trials and surveys.',
+      outcome: '5+ UX recommendations now shaping the team’s next steps. Testing continues.',
     },
     snapshot: [
       { label: 'Role', value: 'UI/UX Researcher' },
@@ -731,7 +691,7 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'In a normal VR headset, the world on screen moves exactly as fast as your head. Owl Head breaks that rule. It remaps point of view (POV) so the view moves at a different speed than your head, letting you see further than your eyes normally could. The goal is faster awareness in situations where quick reactions matter.',
+            text: 'In a normal VR headset, the view moves exactly as fast as your head. **Owl Head breaks that rule:** the view moves faster, so you can see further than your eyes normally could.',
           },
           {
             type: 'figures',
@@ -746,13 +706,13 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'The engineers had already built a vision expansion system that boosts effective field of view by 50–60%, plus a simulation to test it. The open question was the human one.',
+            text: 'The engineers had built a system that widens the view by **50–60%.** My job was the human side.',
           },
           {
             type: 'callout',
             tone: 'insight',
             title: 'The research question',
-            text: 'A wider view sounds like a pure win. It only helps if people can stay oriented, accurate, and comfortable while using it.',
+            text: 'Can people stay oriented, accurate, and comfortable with a view this wide?',
           },
         ],
       },
@@ -762,7 +722,7 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Participants play a fast number game in VR: spot numbers in the scene and press the left trigger for even, the right trigger for odd. That gives us a measurable task (speed and accuracy) instead of just asking how the view “feels.”',
+            text: 'Participants play a fast number game in VR: **left trigger for even, right for odd.** That gives us speed and accuracy to measure, not just how the view “feels.”',
           },
           {
             type: 'list',
@@ -790,7 +750,7 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'Every session produces two kinds of data: in-game performance logs for each trial, and survey responses from before and after.',
+            text: 'Each session gives us **in-game performance logs plus before-and-after surveys.**',
           },
         ],
       },
@@ -800,7 +760,7 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'I designed and ran 3+ early-stage sessions and analyzed 10+ participant trials, looking across them for three things:',
+            text: 'I ran **3+ sessions and analyzed 10+ trials,** looking for:',
           },
           {
             type: 'list',
@@ -834,7 +794,7 @@ export const caseStudies: CaseStudy[] = [
           },
           {
             type: 'p',
-            text: 'Still in progress. Testing paused over the summer and resumes this semester, and we’re running more trials before drawing conclusions. After that, the lab plans to build a version that works in real life, outside the headset.',
+            text: 'Still in progress: we’re running more trials before drawing conclusions. Next, the lab plans a version that works outside the headset.',
           },
         ],
       },
@@ -860,8 +820,8 @@ export const caseStudies: CaseStudy[] = [
       ratio: '16 / 9',
     },
     tldr: {
-      problem: 'Buyers compare couriers on price, and this company’s real advantages, trained employee drivers and a proven reliability record, were invisible online. Its healthcare page spoke to everyone at once.',
-      did: 'Co-captained a six-person team on the company’s 2027 marketing plan, and led the healthcare page: search audit, competitor design audit, and the redesign.',
+      problem: 'A premium courier whose strengths were invisible online.',
+      did: 'Co-captained the 2027 marketing plan and led the healthcare page redesign.',
       outcome: 'Presented the full plan to the client in December 2026.',
     },
     snapshot: [
@@ -879,11 +839,11 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'ExpressIt is a family-owned, women-owned same-day B2B courier. Its service is premium: trained, uniformed employee drivers instead of gig contractors, and owners who pick up the phone. But prospects compare couriers on price, and none of that shows up until after they become customers.',
+            text: 'ExpressIt is a family-owned, women-owned same-day courier. Its service is premium: **trained employee drivers, not gig contractors.** But buyers compare on price, and none of that shows up online.',
           },
           {
             type: 'p',
-            text: 'Healthcare was the clearest growth opportunity, and its web page was where the gap showed most. It spoke to “healthcare” in general, took too long to get to the point, and gave visitors no clear next step.',
+            text: 'Healthcare was the biggest opportunity, but its page **spoke to everyone at once** and gave visitors no clear next step.',
           },
           {
             type: 'callout',
@@ -899,19 +859,19 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'We started with the buyers. Three personas, each built from discovery with the client, kept every decision tied to a real job to be done:',
+            text: 'We started with **three buyer personas,** built with the client:',
           },
           {
             type: 'cards',
             items: [
-              { title: 'The warehouse manager', text: 'Needs every recurring run covered, and someone who answers when something goes wrong.' },
-              { title: 'The clinical lab manager', text: 'Needs specimens on time and intact, documented handling, and drivers she recognizes.' },
-              { title: 'The supply distributor', text: 'Needs same-day parts for contractors, and a courier that makes his company look reliable in peak season.' },
+              { title: 'The warehouse manager', text: 'Needs every run covered, and someone who answers the phone.' },
+              { title: 'The clinical lab manager', text: 'Needs specimens on time, intact, and documented.' },
+              { title: 'The supply distributor', text: 'Needs same-day parts, even in peak season.' },
             ],
           },
           {
             type: 'p',
-            text: 'For the healthcare page, I ran the searches lab and hospital buyers actually type, and asked AI assistants the questions buyers ask. Competitors with dedicated pages for each type of buyer showed up again and again. ExpressIt didn’t show up at all.',
+            text: 'I ran the searches healthcare buyers actually type, and asked AI assistants their questions. Competitors with a page for each type of buyer showed up every time. **ExpressIt didn’t show up at all.**',
           },
           {
             type: 'p',
@@ -938,14 +898,14 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'The plan makes the company’s record visible through three objectives, each sized for a small team with AI doing the heavy lifting:',
+            text: 'Three objectives, each **sized for a small team, with AI doing the heavy lifting:**',
           },
           {
             type: 'cards',
             items: [
-              { title: 'Founder voice, built for B2B', text: 'An AI assistant that turns the founders’ podcast episodes into LinkedIn posts in their voice, using only facts they provide, where B2B buyers actually spend time.' },
-              { title: 'Make the record visible', text: 'One line on driver gear and the company’s LinkedIn banner: “Every Delivery. Every Time. ExpressIt.” The brand name becomes the promise.' },
-              { title: 'Own the search in healthcare', text: 'Rebuild the healthcare page around specific buyer niches to win search, AI answers, and quote requests. This was my part.' },
+              { title: 'Founder voice on LinkedIn', text: 'An AI assistant turns the founders’ podcast into LinkedIn posts in their voice.' },
+              { title: 'Make the record visible', text: 'A slogan on driver gear and LinkedIn: “Every Delivery. Every Time. ExpressIt.”' },
+              { title: 'Own healthcare search (my part)', text: 'Rebuild the healthcare page around specific buyers, to win search and quote requests.' },
             ],
           },
           {
@@ -962,14 +922,14 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'I turned the research into eight recommendations for the new page. The goal: a visitor knows who ExpressIt serves and what to do next within five seconds.',
+            text: 'I turned the research into eight recommendations. The goal: **a visitor knows who it’s for and what to do next within five seconds.**',
           },
           {
             type: 'cards',
             items: [
               { title: 'Clear in five seconds', text: 'A new headline that says exactly who it’s for, with compliance proof right underneath.' },
-              { title: 'Find your team', text: 'Seven niche tabs, from biotech to pharmacy, each with its own needs, services, and reasons to choose ExpressIt.' },
-              { title: 'Easy to compare', text: 'A service table and checklists that answer the questions buyers would otherwise call about.' },
+              { title: 'Find your team', text: 'Seven tabs, from biotech to pharmacy, each speaking to one type of buyer.' },
+              { title: 'Easy to compare', text: 'A service table that answers what buyers would otherwise call about.' },
               { title: 'One action, one color', text: 'A single button color and a short quote form, so every visit can become a lead.' },
             ],
           },
@@ -981,7 +941,7 @@ export const caseStudies: CaseStudy[] = [
         blocks: [
           {
             type: 'p',
-            text: 'We presented the full 2027 plan to the client in December 2026. Each objective comes with quarterly targets tied to inbound leads, so the owners can see what’s working and adjust.',
+            text: 'We presented the full 2027 plan to the client in December 2026, with **quarterly targets tied to inbound leads** so the owners can see what’s working.',
           },
         ],
       },

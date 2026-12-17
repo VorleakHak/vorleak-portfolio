@@ -7,13 +7,18 @@ import { caseStudies, type CaseStudy } from '../../content';
 import { url, publicFileExists } from '../../lib/utils';
 
 export function getStaticPaths() {
-  return caseStudies.map((study, i) => ({
+  // Same order as the homepage: featured first, then the smaller cards.
+  const ordered = [
+    ...caseStudies.filter((c) => (c.tier ?? 'featured') === 'featured'),
+    ...caseStudies.filter((c) => c.tier === 'more'),
+  ];
+  return ordered.map((study, i) => ({
     params: { slug: study.slug },
-    props: { study, next: caseStudies[(i + 1) % caseStudies.length] },
+    props: { study, next: ordered[i + 1] },
   }));
 }
 
-interface Props { study: CaseStudy; next: CaseStudy }
+interface Props { study: CaseStudy; next?: CaseStudy }
 const { study, next } = Astro.props;
 ---
 <Base title={study.shortTitle === study.title ? study.title : `${study.title} (${study.shortTitle})`} description={study.oneLiner}>
@@ -91,10 +96,17 @@ const { study, next } = Astro.props;
           </section>
         ))}
 
-        <a class="next" href={url(`/work/${next.slug}`)}>
-          <span class="next__label">Next case study</span>
-          <span class="next__title">{next.title} <span class="arrow" aria-hidden="true">→</span></span>
-        </a>
+        {next ? (
+          <a class="next" href={url(`/work/${next.slug}`)}>
+            <span class="next__label">Next case study</span>
+            <span class="next__title">{next.title} <span class="arrow" aria-hidden="true">→</span></span>
+          </a>
+        ) : (
+          <a class="next" href={url('/about')}>
+            <span class="next__label">That’s all my work</span>
+            <span class="next__title">Now get to know me <span class="arrow" aria-hidden="true">→</span></span>
+          </a>
+        )}
       </div>
     </div>
   </article>

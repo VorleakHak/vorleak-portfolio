@@ -263,3 +263,6 @@ a:hover { color: var(--coral-deep); text-decoration-color: currentColor; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Bold key phrases in case studies, for skimming */
+.study strong, .callout strong, .card strong { font-weight: 650; }

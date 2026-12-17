@@ -1,7 +1,10 @@
 ---
 // Renders a string from content.ts. Strings starting with "TODO" render as a loud placeholder.
+// **double asterisks** become bold, so key phrases are easy to skim.
 import { isTodo } from '../lib/utils';
 interface Props { text?: string }
 const { text = 'TODO' } = Astro.props;
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const rich = esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 ---
-{isTodo(text) ? <span class="todo">{text.trim().startsWith('TODO') ? text : `TODO: ${text}`}</span> : <Fragment set:text={text} />}
+{isTodo(text) ? <span class="todo">{text.trim().startsWith('TODO') ? text : `TODO: ${text}`}</span> : <Fragment set:html={rich} />}

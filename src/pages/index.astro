@@ -88,7 +88,7 @@ const moreStudies = caseStudies.filter((c) => c.tier === 'more');
         </div>
       </div>
       <div class="work__list">
-        {featuredStudies.map((s, i) => <CaseCard study={s} index={i} featured={i === 0} />)}
+        {featuredStudies.map((s, i) => <CaseCard study={s} index={i} featured />)}
       </div>
       {moreStudies.length > 0 && (
         <div class="more-grid">
