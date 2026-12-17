@@ -1,0 +1,869 @@
+---
+// ═══════════════════════════════════════════════════════════════════════════
+//  MINI-WORLD: Phnom Penh → Karuizawa → Boston, walked west to east.
+//
+//  ✏️  EDIT EVERYTHING HERE. Titles, text and positions all live in WORLD.
+//
+//  The map is 36 × 20 tiles. Rows 0–17 are the world; rows 18–19 hold the passport.
+//    Columns  0–11  Phnom Penh
+//    Column   12    river + wooden bridge
+//    Columns 13–23  Karuizawa
+//    Column   24    railway + station
+//    Columns 25–35  Boston
+//  The main stone path runs along row 10. Every landmark automatically gets a
+//  little side path from the main path, so you can drop a new one anywhere.
+//
+//  kind:  'angkor' | 'foodstalls' | 'fishmarket' | 'isak' | 'onsen' | 'konbini'
+//         | 'jumbo' | 'common' | 'pin'    ← 'pin' is a signpost for any new stop
+//  placeholder: true  → shows a “?” sign and doesn't count toward the passport.
+//    To use the bonus slot: change its title/text, then delete `placeholder: true`.
+// ═══════════════════════════════════════════════════════════════════════════
+const WORLD = {
+  start: { x: 2, y: 10 },
+  contactHref: '/#contact',
+  regions: [
+    { id: 'pp', name: 'Phnom Penh', country: 'Cambodia', blurb: 'Golden hour by the river', from: 0, to: 11 },
+    { id: 'kz', name: 'Karuizawa', country: 'Japan', blurb: 'Pine forest and mountain mist', from: 13, to: 23 },
+    { id: 'bos', name: 'Boston', country: 'USA', blurb: 'Red brick and autumn leaves', from: 25, to: 35 },
+  ],
+  landmarks: [
+    // ── Phnom Penh ──
+    { id: 'angkor', region: 'pp', kind: 'angkor', x: 3, y: 1, w: 6, h: 4, title: 'Angkor Wat',
+      text: 'Okay, technically Angkor Wat is in Siem Reap, not Phnom Penh. But it’s on our flag and in every Cambodian’s heart, so it gets a spot on my map.' },
+    { id: 'food', region: 'pp', kind: 'foodstalls', x: 1, y: 11, w: 4, h: 2, title: 'Street food stalls',
+      text: 'When the sun goes down, the carts come out: grilled skewers, num pang, fresh sugarcane juice. Dinner is something you walk to.' },
+    { id: 'fish', region: 'pp', kind: 'fishmarket', x: 7, y: 12, w: 4, h: 2, title: 'Fish market',
+      text: 'Everything here is cheap, and every price is negotiable. Bargaining was secretly my first user research: figure out what the other person actually wants.' },
+    // ── Karuizawa ──
+    { id: 'isak', region: 'kz', kind: 'isak', x: 14, y: 1, w: 6, h: 4, title: 'UWC ISAK Japan',
+      text: 'My boarding school, up in the mountains. Living with classmates from dozens of countries taught me that “intuitive” depends on who’s using it.' },
+    { id: 'konbini', region: 'kz', kind: 'konbini', x: 20, y: 7, w: 3, h: 3, title: '7-Eleven',
+      text: 'In Japan the konbini is a whole lifestyle: onigiri, egg sandos, and very important late-night snack runs.' },
+    { id: 'onsen', region: 'kz', kind: 'onsen', x: 19, y: 13, w: 4, h: 3, title: 'Onsen',
+      text: 'Steaming water, cold mountain air, total reset. (Otis is not allowed in. He’s been told.)' },
+    // ── Boston ──
+    { id: 'jumbo', region: 'bos', kind: 'jumbo', x: 28, y: 2, w: 2, h: 2, title: 'Jumbo at Tufts',
+      text: 'Meet Jumbo, the Tufts mascot. Yes, we’re the elephants. This is where I study Human Factors Psychology: how people think, and how to design for it.' },
+    { id: 'common', region: 'bos', kind: 'common', x: 31, y: 14, w: 3, h: 2, title: 'Boston Common',
+      text: 'The oldest public park in the country, and the best place to walk Otis in any season.' },
+    { id: 'bonus', region: 'bos', kind: 'pin', x: 34, y: 3, w: 1, h: 1, title: 'Next stop', placeholder: true,
+      text: 'More Boston spots coming soon!' },
+  ],
+};
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { url } from '../lib/utils';
+const config = { ...WORLD, contactHref: url(WORLD.contactHref) };
+const json = JSON.stringify(config).replace(/</g, '\\u003c');
+const counted = WORLD.landmarks.filter((l) => !l.placeholder);
+---
+<div class="mw game">
+  <script type="application/json" set:html={json} />
+
+  <div class="mw__top">
+    <p class="mw__where" aria-live="polite"><span aria-hidden="true">📍</span> <span class="mw__where-text">Phnom Penh, Cambodia · Golden hour by the river</span></p>
+    <button type="button" class="mw__reset">Reset stamps</button>
+  </div>
+
+  <div class="mw__stage">
+    <div class="mw__screen">
+    <canvas tabindex="0" role="application" aria-roledescription="game"
+      aria-label="Pixel map of Phnom Penh, Karuizawa and Boston. Use arrow keys or WASD to walk, and E or Space to inspect a glowing landmark. Every landmark is also listed below the map."></canvas>
+
+    <div class="mw__passport" role="group" aria-label="Passport">
+      <span class="mw__pp-title">Passport</span>
+      {WORLD.regions.map((r) => (
+        <span class="mw__pp-region" data-region={r.id}>
+          <span class="mw__pp-name">{r.name}</span>
+          {counted.filter((l) => l.region === r.id).map((l) => (
+            <span class="mw__stamp" data-stamp={l.id} role="img" aria-label={`${l.title}: not stamped yet`}></span>
+          ))}
+        </span>
+      ))}
+      <span class="mw__pp-count" aria-live="polite">0/{counted.length}</span>
+    </div>
+    </div>
+
+    <div class="mw__card" hidden>
+      <span class="mw__card-seal" aria-hidden="true">Stamped</span>
+      <p class="mw__card-region"></p>
+      <h2 class="mw__card-title"></h2>
+      <p class="mw__card-text"></p>
+      <p class="mw__card-done" hidden>🎉 Passport complete! Thanks for visiting. <a href={config.contactHref}>Say hello →</a></p>
+      <button type="button" class="mw__card-close">Keep exploring</button>
+    </div>
+  </div>
+
+  <p class="mw__hint">
+    <span class="mw__hint-mouse">Click the map to walk there · or focus it and use <kbd>WASD</kbd>/<kbd>arrows</kbd> · <kbd>E</kbd> or <kbd>Space</kbd> to inspect</span>
+    <span class="mw__hint-touch">Tap anywhere to walk · tap a glowing spot to inspect it</span>
+  </p>
+
+  <div class="mw__list">
+    <h2 class="mw__list-title">Prefer a list? Visit any landmark</h2>
+    <div class="mw__list-grid">
+      {WORLD.regions.map((r) => (
+        <div>
+          <h3>{r.name} <span>{r.country}</span></h3>
+          <ul>
+            {WORLD.landmarks.filter((l) => l.region === r.id).map((l) => (
+              <li>
+                <button type="button" class="mw__go" data-go={l.id}>
+                  {l.title}{l.placeholder && <span class="mw__soon"> (coming soon)</span>}
+                  <span class="mw__go-check" aria-hidden="true">✓</span>
+                  <span class="visually-hidden mw__go-sr"></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  type Dir = 'up' | 'down' | 'left' | 'right';
+  type P = { x: number; y: number };
+  type Landmark = { id: string; region: string; kind: string; title: string; text: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
+  type Region = { id: string; name: string; country: string; blurb: string; from: number; to: number };
+  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[] };
+  type Rect = { kind: string; x: number; y: number; w: number; h: number };
+
+  const root = document.querySelector<HTMLElement>('.mw');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const W: World = JSON.parse(root.querySelector('script[type="application/json"]')!.textContent || '{}');
+    const COLS = 36, ROWS = 20, PLAY = 18, T = 16, PATH_Y = 10, STEP_MS = 150;
+    const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const D: Record<Dir, P> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+
+    const canvas = root.querySelector('canvas')!;
+    const ctx = canvas.getContext('2d')!;
+    canvas.width = COLS * T; canvas.height = ROWS * T;
+
+    // ───────────── World layout ─────────────
+    const regionOf = (x: number) => W.regions.find((r) => x >= r.from && x <= r.to)?.id ?? null;
+    const lms = W.landmarks;
+    const decor: Rect[] = [
+      { kind: 'station', x: 22, y: 11, w: 2, h: 2 },
+      { kind: 'bench', x: 27, y: 14, w: 1, h: 1 },
+      { kind: 'bench', x: 34, y: 16, w: 1, h: 1 },
+    ];
+    const grid: string[][] = [];
+    for (let y = 0; y < ROWS; y++) {
+      const row: string[] = [];
+      for (let x = 0; x < COLS; x++) {
+        let t: string;
+        if (y >= PLAY) t = 'F';
+        else if (x === 12) t = 'W';
+        else if (x === 24) t = 'L';
+        else { const r = regionOf(x); t = r === 'pp' ? 'T' : r === 'kz' ? 'M' : 'G'; }
+        row.push(t);
+      }
+      grid.push(row);
+    }
+    const fill = (x: number, y: number, w: number, h: number, t: string) => {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j]?.[i] !== undefined) grid[j][i] = t;
+    };
+    fill(0, 15, 12, 3, 'W');   // Phnom Penh river
+    fill(0, 14, 12, 1, 'S');   // riverside walk
+    fill(26, 1, 6, 5, 'Q');    // Tufts quad
+    fill(26, 12, 10, 6, 'Q');  // Boston Common lawn
+    for (let x = 0; x < COLS; x++) grid[PATH_Y][x] = x === 12 ? 'B' : x === 24 ? 'X' : 'S';
+    // side paths from the main path to every landmark
+    for (const l of lms) {
+      const cx = l.x + Math.floor((l.w - 1) / 2);
+      const pt = regionOf(cx) === 'bos' ? 'R' : 'S';
+      if (l.y > PATH_Y) for (let y = PATH_Y + 1; y < l.y; y++) { if (grid[y][cx] !== 'W') grid[y][cx] = pt; }
+      else if (l.y + l.h - 1 < PATH_Y) for (let y = l.y + l.h; y < PATH_Y; y++) { if (grid[y][cx] !== 'W') grid[y][cx] = pt; }
+    }
+
+    const inRect = (p: P, r: Rect | Landmark) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+    const solid: boolean[][] = grid.map((row) => row.map((t) => t === 'W' || t === 'L' || t === 'F'));
+    for (const r of [...lms, ...decor]) for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) if (solid[j]) solid[j][i] = true;
+
+    // trees, scattered with a fixed seed so the map is the same every visit
+    let seed = 20261217;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const trees: { x: number; y: number; type: string; v: number }[] = [];
+    const nearPath = (x: number, y: number) => { for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if ('SRBX'.includes(grid[j]?.[i] ?? '')) return true; return false; };
+    const nearThing = (x: number, y: number) => [...lms, ...decor].some((r) => x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h);
+    for (let y = 0; y < PLAY; y++) for (let x = 0; x < COLS; x++) {
+      const t = grid[y][x];
+      const p = t === 'T' ? 0.08 : t === 'M' ? 0.34 : t === 'G' ? 0.16 : 0;
+      if (!p || nearPath(x, y) || nearThing(x, y) || Math.abs(x - W.start.x) + Math.abs(y - W.start.y) < 3) { rnd(); continue; }
+      if (rnd() < p) { trees.push({ x, y, type: t === 'T' ? 'palm' : t === 'M' ? 'pine' : 'autumn', v: Math.floor(rnd() * 3) }); solid[y][x] = true; }
+    }
+
+    const walkable = (p: P) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < PLAY && !solid[p.y][p.x];
+    const landmarkAt = (p: P) => lms.find((l) => inRect(p, l)) ?? null;
+    const adjacentTo = (q: P, l: Landmark) =>
+      (q.x >= l.x && q.x < l.x + l.w && (q.y === l.y - 1 || q.y === l.y + l.h)) ||
+      (q.y >= l.y && q.y < l.y + l.h && (q.x === l.x - 1 || q.x === l.x + l.w));
+
+    function bfs(start: P, goal: (p: P) => boolean): P[] | null {
+      const key = (p: P) => p.y * COLS + p.x;
+      const prev = new Map<number, number>([[key(start), -1]]);
+      const q: P[] = [start];
+      while (q.length) {
+        const c = q.shift()!;
+        if (goal(c)) {
+          const out: P[] = []; let k = key(c);
+          while (k !== key(start)) { out.unshift({ x: k % COLS, y: Math.floor(k / COLS) }); k = prev.get(k)!; }
+          return out;
+        }
+        for (const d of Object.values(D)) {
+          const n = { x: c.x + d.x, y: c.y + d.y };
+          if (walkable(n) && !prev.has(key(n))) { prev.set(key(n), key(c)); q.push(n); }
+        }
+      }
+      return null;
+    }
+
+    // ───────────── Drawing helpers ─────────────
+    const px = (c: CanvasRenderingContext2D, col: string, x: number, y: number, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    const hash = (x: number, y: number, s = 0) => (((x * 73856093) ^ (y * 19349663) ^ (s * 83492791)) >>> 0);
+
+    function drawTile(c: CanvasRenderingContext2D, t: string, x: number, y: number) {
+      const X = x * T, Y = y * T, h = hash(x, y);
+      const dots = (col: string, n: number, s: number, w = 1, hh = 1) => { for (let i = 0; i < n; i++) { const v = hash(x, y, s + i); px(c, col, X + (v % 15), Y + ((v >> 5) % 15), w, hh); } };
+      switch (t) {
+        case 'T': px(c, '#c9764b', X, Y, T, T); dots('#b8653d', 5, 1); dots('#dc8c5e', 3, 9); break;
+        case 'M': px(c, '#557f4b', X, Y, T, T); dots('#46703f', 5, 1, 1, 2); dots('#6a9459', 3, 9); break;
+        case 'G': px(c, '#8fa35a', X, Y, T, T); dots('#7d9150', 4, 1, 1, 2); if (h % 3 === 0) dots('#d9662b', 1, 7, 2, 1); if (h % 4 === 0) dots('#e0a32e', 1, 5, 2, 1); break;
+        case 'Q': px(c, x % 2 ? '#88b962' : '#7fb05a', X, Y, T, T); dots('#6f9e4e', 2, 3); break;
+        case 'S': {
+          px(c, '#a99f8b', X, Y, T, T);
+          const st = h % 2 ? '#d6cebd' : '#cfc6b3';
+          px(c, st, X + 1, Y + 1, 7, 6); px(c, '#d9d2c2', X + 9, Y + 1, 6, 6); px(c, '#d9d2c2', X + 1, Y + 9, 5, 6); px(c, st, X + 7, Y + 9, 8, 6);
+          break;
+        }
+        case 'R': {
+          px(c, '#c99580', X, Y, T, T);
+          for (let r = 0; r < 4; r++) for (let b = 0; b < 3; b++) {
+            const bx = b * 8 - (r % 2 ? 4 : 0) + 1, w = Math.min(7, 16 - bx) - Math.max(0, -bx);
+            if (w > 0) px(c, (h + r + b) % 4 ? '#b86a52' : '#a95e48', X + Math.max(0, bx), Y + r * 4, w, 3);
+          }
+          break;
+        }
+        case 'W': px(c, x <= 12 ? '#6f9a86' : '#4a8fb8', X, Y, T, T); break;
+        case 'B':
+          px(c, '#a0703f', X, Y, T, T);
+          for (let i = 0; i < T; i += 4) px(c, '#7a5032', X + i, Y, 1, T);
+          px(c, '#5a3a26', X, Y, T, 2); px(c, '#5a3a26', X, Y + 14, T, 2);
+          break;
+        case 'L':
+          px(c, '#8d8478', X, Y, T, T); dots('#7a7268', 4, 2);
+          for (let j = 1; j < T; j += 5) px(c, '#5b4636', X + 2, Y + j, 12, 2);
+          px(c, '#9aa3ab', X + 4, Y, 1, T); px(c, '#9aa3ab', X + 11, Y, 1, T);
+          break;
+        case 'X':
+          drawTile(c, 'S', x, y);
+          px(c, '#7d858c', X + 4, Y, 1, T); px(c, '#7d858c', X + 11, Y, 1, T);
+          break;
+        case 'F':
+          px(c, '#2b2420', X, Y, T, T);
+          if (y === PLAY) px(c, '#4a3a30', X, Y, T, 2);
+          break;
+      }
+    }
+
+    const ground = document.createElement('canvas');
+    ground.width = canvas.width; ground.height = canvas.height;
+    const g = ground.getContext('2d')!;
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) drawTile(g, grid[y][x], x, y);
+    // soft region seams
+    g.fillStyle = 'rgba(255,255,255,0.06)';
+    g.fillRect(12 * T, 0, T, PLAY * T); g.fillRect(24 * T, 0, T, PLAY * T);
+    const waterTiles: P[] = [];
+    grid.forEach((row, y) => row.forEach((t, x) => { if (t === 'W') waterTiles.push({ x, y }); }));
+
+    // ───────────── Sprites ─────────────
+    const PAL: Record<string, string> = {
+      k: '#2b1d17', h: '#6b4228', y: '#d9b06a', Y: '#f0d295', s: '#f3c9a6', e: '#1a1010', l: '#f2a09a', m: '#c9566b',
+      c: '#9b6a42', C: '#7a5032', b: '#e8cf9a', n: '#17171c', t: '#4b3f4a', B: '#1b1719',
+    };
+    const HEAD_FRONT = ['.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '..khhhhhhhhhhk..', '..khysssssssyhk.', '..kyseessseesyk.', '..kysesssssesyk.', '..kyslsssssslyk.', '..kyysssmsssyyk.', '..kyyykssskyyyk.'];
+    const HEAD_BACK = ['.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '..khhhhhhhhhhk..', '..khhhhhhhhhhk..', '..khhyhhhhyhhk..', '..khyyhhhhyyhk..', '..kyyyYyyYyyyk..', '..kyyyyyyyyyyk..', '..kyyyyyyyyyyk..'];
+    const HEAD_SIDE = ['.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '..khhhhhhhhhhk..', '..khhhhyssssk...', '..khhhyysseesk..', '..khhyyyssesk...', '..kyyyyysslsk...', '..kyyyyysmsk....', '..kyyyyyksk.....'];
+    const BODY_FRONT = ['..kyyccCbCccyyk.', '..kyccccbccccyk.', '...kcccCbCccck..', '..kscccbcccccsk.', '..kscccbcccccsk.', '...kccCbCccck...', '...kcccccccck...'];
+    const BODY_BACK = ['..kyyyyyyyyyyk..', '..kcyyyyyyyyck..', '...kccccccccck..', '..kscccccccccsk.', '..kscccccccccsk.', '...kccccccccck..', '...kcccccccck...'];
+    const BODY_SIDE = ['..kyyyyccCck....', '...kyyccccbk....', '...kcccccCbk....', '...kcccscccbk...', '...kcccscccck...', '...kccccccck....', '...kcccccccck...'];
+    const LEGS_STAND = ['....knnnnnnk....', '....kttkkttk....', '....kttkkttk....', '....kBBkkBBk....', '....kBBkkBBk....', '....kBBkkBBk....', '...kBBBkkBBBk...'];
+    const LEGS_WALK = ['....knnnnnnk....', '...kttk..kttk...', '...kttk..kttk...', '...kBBk..kBBk...', '..kBBk....kBBk..', '..kBBk....kBBk..', '.kBBBk....kBBBk.'];
+    const OTIS_PAL: Record<string, string> = { k: '#2a2220', t: '#c07a3e', d: '#3a2e2a', w: '#f5efe4', e: '#111' };
+    const OTIS_A = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', '.k......kttwwwkk', 'kdk....kdttwwk..', '.kdkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '..kwk.kwk.kwk...', '..kk..kk..kk....'];
+    const OTIS_B = ['..........k.k...', '.........kdkdk..', '........kttttttk', '........kttekwwk', 'k.......kttwwwkk', '.kdk...kdttwwk..', '..dkkkkddddwk...', '..kttttddttwk...', '..kttttttwwwk...', '..kwwkttkkwwk...', '.kwk..kwk..kwk..', '.kk...kk...kk...'];
+    function sprite(rows: string[], pal: Record<string, string>, x: number, y: number, flip = false) {
+      rows.forEach((row, j) => { for (let i = 0; i < 16; i++) { const ch = row[flip ? 15 - i : i]; if (ch && ch !== '.' && pal[ch]) px(ctx, pal[ch], x + i, y + j); } });
+    }
+
+    // ───────────── Landmark art ─────────────
+    function tower(cx: number, baseY: number, w: number, h: number) {
+      const tiers = Math.max(3, Math.floor(h / 5)), th = h / tiers;
+      for (let i = 0; i < tiers; i++) {
+        const ww = Math.max(2, Math.round(w * (1 - (i / tiers) * 0.75)));
+        const yy = Math.round(baseY - (i + 1) * th);
+        px(ctx, i % 2 ? '#b38a52' : '#d2ad72', cx - ww / 2, yy, ww, Math.ceil(th));
+        px(ctx, '#8d6a3c', cx - ww / 2, yy + Math.ceil(th) - 1, ww, 1);
+      }
+      px(ctx, '#7a5a30', cx - 1, baseY - h - 3, 2, 3);
+      ctx.fillStyle = 'rgba(90,50,20,0.18)'; ctx.fillRect(Math.round(cx), Math.round(baseY - h), Math.ceil(w / 2), h);
+    }
+    function drawRect(r: Rect | Landmark, now: number) {
+      const X = r.x * T, Y = r.y * T, Wd = r.w * T, H = r.h * T, c = ctx;
+      switch (r.kind) {
+        case 'angkor': {
+          px(c, '#9c7444', X + 2, Y + H - 22, Wd - 4, 22);
+          px(c, '#d8b47c', X + 2, Y + H - 24, Wd - 4, 3);
+          for (let i = 0; i < 5; i++) px(c, i % 2 ? '#b88e57' : '#caa26a', X + Wd / 2 - 7, Y + H - 21 + i * 4, 14, 4);
+          px(c, '#c9a46a', X + 8, Y + H - 38, Wd - 16, 15); px(c, '#e0c08a', X + 8, Y + H - 38, Wd - 16, 2);
+          for (let i = X + 11; i < X + Wd - 10; i += 5) px(c, '#8d6a3c', i, Y + H - 33, 2, 8);
+          tower(X + 13, Y + H - 37, 10, 13); tower(X + Wd - 13, Y + H - 37, 10, 13);
+          tower(X + 29, Y + H - 37, 13, 21); tower(X + Wd - 29, Y + H - 37, 13, 21);
+          tower(X + Wd / 2, Y + H - 37, 17, 31);
+          break;
+        }
+        case 'foodstalls':
+          for (const ox of [2, 34]) {
+            const x = X + ox;
+            px(c, '#5a3a26', x + 1, Y + 6, 2, 20); px(c, '#5a3a26', x + 25, Y + 6, 2, 20);
+            for (let i = 0; i < 7; i++) px(c, i % 2 ? '#f5ead2' : '#c8463a', x + i * 4, Y + 4, 4, 6);
+            px(c, '#9e3328', x, Y + 10, 28, 1);
+            px(c, '#ffb347', x + 5, Y + 11, 3, 4); px(c, '#ffb347', x + 20, Y + 11, 3, 4);
+            px(c, '#8a4b2a', x + 2, Y + 18, 24, 8); px(c, '#d9b27a', x + 2, Y + 17, 24, 2);
+            ['#e86a3a', '#f2c14e', '#7cb342', '#c2412f', '#f2c14e'].forEach((col, i) => px(c, col, x + 4 + i * 4, Y + 15, 3, 2));
+            px(c, '#2b1d17', x + 5, Y + 26, 4, 4); px(c, '#2b1d17', x + 19, Y + 26, 4, 4);
+          }
+          break;
+        case 'fishmarket':
+          px(c, '#5a3a26', X + 3, Y + 8, 2, 18); px(c, '#5a3a26', X + Wd - 5, Y + 8, 2, 18); px(c, '#5a3a26', X + Wd / 2 - 1, Y + 8, 2, 18);
+          for (let i = 0; i < Wd; i += 8) px(c, (i / 8) % 2 ? '#2f6a9c' : '#3f7fb5', X + i, Y + 2, 8, 8);
+          px(c, '#25587f', X, Y + 10, Wd, 1);
+          px(c, '#9b6a42', X + 2, Y + 20, Wd - 4, 5); px(c, '#7a5032', X + 2, Y + 25, Wd - 4, 2);
+          for (let i = 0; i < 4; i++) {
+            const bx = X + 4 + i * 15;
+            px(c, '#c49a63', bx, Y + 16, 10, 5); px(c, '#dff3fb', bx + 1, Y + 15, 8, 2);
+            px(c, '#c9d6df', bx + 2, Y + 14, 6, 2); px(c, '#1a1010', bx + 7, Y + 14, 1, 1);
+          }
+          px(c, '#c9d6df', X + 12, Y + 11, 2, 4); px(c, '#c9d6df', X + 44, Y + 11, 2, 4);
+          break;
+        case 'isak':
+          px(c, '#4d7a45', X + 2, Y + H - 14, Wd - 4, 14); px(c, '#4d7a45', X + 10, Y + H - 20, Wd - 20, 6);
+          px(c, '#3b3330', X + 4, Y + 22, 46, 4);
+          px(c, '#ebe6dc', X + 6, Y + 26, 42, 22);
+          px(c, '#5a4030', X + 6, Y + 42, 42, 6);
+          for (let i = 0; i < 42; i += 4) px(c, '#4a3326', X + 6 + i, Y + 42, 1, 6);
+          for (let i = 0; i < 5; i++) { px(c, '#9fd0e6', X + 9 + i * 8, Y + 30, 6, 8); px(c, '#d9f0f8', X + 9 + i * 8, Y + 30, 2, 3); }
+          px(c, '#3b3330', X + 50, Y + 8, 44, 4);
+          px(c, '#7a5032', X + 52, Y + 12, 40, 34);
+          for (let i = 0; i < 40; i += 3) px(c, '#5f3d26', X + 52 + i, Y + 12, 1, 34);
+          px(c, '#bfe3f0', X + 56, Y + 17, 14, 12); px(c, '#bfe3f0', X + 74, Y + 17, 14, 12);
+          px(c, '#e6f5fa', X + 56, Y + 17, 3, 4); px(c, '#e6f5fa', X + 74, Y + 17, 3, 4);
+          px(c, '#3b3330', X + 68, Y + 34, 8, 12);
+          break;
+        case 'konbini':
+          px(c, '#c9c9c2', X + 2, Y + 8, 44, 3);
+          px(c, '#f4f4f0', X + 2, Y + 11, 44, 35);
+          px(c, '#f39a1e', X + 2, Y + 12, 44, 2); px(c, '#0f8a4a', X + 2, Y + 14, 44, 2); px(c, '#e2231a', X + 2, Y + 16, 44, 2);
+          px(c, '#fff4b8', X + 5, Y + 22, 15, 16); px(c, '#fff4b8', X + 28, Y + 22, 15, 16);
+          for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) {
+            const col = ['#e86a3a', '#4a90d9', '#7cb342', '#f2c14e'][(r + i) % 4];
+            px(c, col, X + 7 + i * 2, Y + 25 + r * 5, 1, 2);
+            px(c, col, X + 30 + i * 2, Y + 25 + r * 5, 1, 2);
+          }
+          px(c, '#9aa3ab', X + 20, Y + 22, 8, 24); px(c, '#cfe9f3', X + 21, Y + 23, 6, 23);
+          px(c, '#9aa3ab', X + 2, Y + 44, 44, 2);
+          break;
+        case 'onsen':
+          px(c, '#7a5032', X, Y + 2, Wd, 8);
+          for (let i = 0; i < Wd; i += 4) px(c, '#5f3d26', X + i, Y + 2, 1, 8);
+          px(c, '#8a8a86', X + 4, Y + 11, Wd - 8, 34); px(c, '#8a8a86', X + 2, Y + 14, Wd - 4, 28);
+          px(c, '#76c2c0', X + 9, Y + 17, Wd - 18, 23);
+          for (let i = 0; i < 3; i++) px(c, '#a8e0dc', X + 14 + i * 12 + ((now / 300 + i) % 4 | 0) * (RM ? 0 : 1), Y + 22 + i * 6, 6, 1);
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2;
+            px(c, i % 2 ? '#6f6f6b' : '#a3a39d', X + Wd / 2 + Math.cos(a) * 25 - 3, Y + 28 + Math.sin(a) * 14 - 2, 6, 4);
+          }
+          break;
+        case 'station':
+          px(c, '#4a3a30', X, Y + 6, 32, 6); px(c, '#3b2e26', X, Y + 12, 32, 1);
+          px(c, '#a06b3e', X + 3, Y + 13, 26, 18);
+          for (let j = 15; j < 31; j += 3) px(c, '#875a33', X + 3, Y + j, 26, 1);
+          px(c, '#fff4b8', X + 6, Y + 16, 8, 6); px(c, '#5a3a26', X + 19, Y + 17, 6, 14);
+          px(c, '#f5ead2', X + 8, Y + 1, 16, 5); px(c, '#4a3a30', X + 10, Y + 3, 12, 1);
+          break;
+        case 'bench':
+          px(c, '#7a5032', X + 1, Y + 5, 14, 2); px(c, '#7a5032', X + 1, Y + 8, 14, 2);
+          px(c, '#3b2e26', X + 2, Y + 10, 1, 4); px(c, '#3b2e26', X + 13, Y + 10, 1, 4);
+          break;
+        case 'jumbo':
+          px(c, '#a39a8a', X + 4, Y + 22, 24, 10); px(c, '#d6cdbd', X + 4, Y + 21, 24, 2);
+          px(c, '#8e8e94', X + 7, Y + 9, 16, 10); px(c, '#8e8e94', X + 9, Y + 7, 10, 2);
+          for (const lx of [8, 12, 17, 20]) px(c, '#76767c', X + lx, Y + 19, 3, 3);
+          px(c, '#9a9aa0', X + 21, Y + 6, 7, 9); px(c, '#7c7c82', X + 19, Y + 7, 4, 8);
+          px(c, '#9a9aa0', X + 26, Y + 12, 3, 6); px(c, '#9a9aa0', X + 27, Y + 17, 3, 2);
+          px(c, '#fff', X + 25, Y + 14, 2, 1); px(c, '#1a1010', X + 24, Y + 9, 1, 1);
+          px(c, '#76767c', X + 6, Y + 11, 1, 4);
+          break;
+        case 'common': {
+          px(c, '#5a8a4a', X + 1, Y + 1, Wd - 2, H - 2);
+          px(c, '#4f8fbf', X + 3, Y + 3, Wd - 6, H - 6);
+          for (const [cx, cy] of [[1, 1], [Wd - 3, 1], [1, H - 3], [Wd - 3, H - 3]]) px(c, '#7fb05a', X + cx, Y + cy, 2, 2);
+          const s = RM ? 0 : Math.floor(now / 500) % 6;
+          px(c, '#8ec5e6', X + 8 + s, Y + 9, 6, 1); px(c, '#8ec5e6', X + 26 - s, Y + 20, 7, 1);
+          const dx = RM ? 0 : Math.round(Math.sin(now / 1400) * 6);
+          px(c, '#fff', X + 20 + dx, Y + 13, 5, 3); px(c, '#fff', X + 24 + dx, Y + 11, 2, 2); px(c, '#f2a03a', X + 26 + dx, Y + 12, 1, 1);
+          px(c, '#3f7a3a', X + 4, Y + 3, 1, 5); px(c, '#3f7a3a', X + 6, Y + 2, 1, 5); px(c, '#3f7a3a', X + Wd - 6, Y + H - 8, 1, 5);
+          break;
+        }
+        default: { // 'pin': signpost for any new stop
+          const ph = (r as Landmark).placeholder;
+          px(c, '#7a5032', X + 7, Y + 7, 2, 9);
+          px(c, '#7a5032', X + 1, Y, 14, 10); px(c, '#f5ead2', X + 2, Y + 1, 12, 8);
+          if (ph) ['XXX', '..X', '.XX', '...', '.X.'].forEach((row, j) => [...row].forEach((ch, i) => ch === 'X' && px(c, '#c8463a', X + 6 + i, Y + 2 + j)));
+          else { px(c, '#c8463a', X + 6, Y + 2, 4, 4); px(c, '#c8463a', X + 7, Y + 6, 2, 2); px(c, '#fff', X + 7, Y + 3, 2, 2); }
+        }
+      }
+    }
+    function drawTree(t: { x: number; y: number; type: string; v: number }) {
+      const X = t.x * T, Y = t.y * T, c = ctx;
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(X + 3, Y + 13, 10, 2);
+      if (t.type === 'palm') {
+        for (let i = 0; i < 6; i++) px(c, i % 2 ? '#7a5c3a' : '#8a6a44', X + 6 + Math.floor(i / 3), Y + 13 - i * 3, 3, 3);
+        px(c, '#3f8f3a', X + 2, Y - 4, 14, 2); px(c, '#3f8f3a', X + 5, Y - 7, 9, 2);
+        px(c, '#5aa848', X + 1, Y - 2, 4, 2); px(c, '#5aa848', X + 13, Y - 2, 4, 2); px(c, '#2f7030', X + 8, Y - 9, 3, 4);
+        px(c, '#6b4a2a', X + 8, Y - 2, 2, 2); px(c, '#6b4a2a', X + 10, Y - 1, 2, 2);
+      } else if (t.type === 'pine') {
+        px(c, '#5a3a26', X + 7, Y + 10, 2, 4);
+        px(c, '#2f5d3a', X + 1, Y + 4, 14, 7); px(c, '#3a6c45', X + 3, Y - 1, 10, 6);
+        px(c, '#2f5d3a', X + 5, Y - 5, 6, 5); px(c, '#3a6c45', X + 7, Y - 8, 2, 3);
+        px(c, '#4a8055', X + 2, Y + 5, 2, 2); px(c, '#4a8055', X + 4, Y, 2, 2);
+      } else {
+        const [col, dark, light] = [['#d9662b', '#b04a1f', '#f08a4a'], ['#e0a32e', '#b88320', '#f2c45a'], ['#b8432f', '#8e2f20', '#d65a44']][t.v];
+        px(c, '#5a3a26', X + 7, Y + 8, 2, 6);
+        px(c, col, X + 2, Y - 3, 12, 11); px(c, col, X + 4, Y - 5, 8, 2); px(c, col, X + 1, Y, 14, 5);
+        px(c, dark, X + 8, Y + 3, 6, 5); px(c, light, X + 4, Y - 2, 3, 2);
+      }
+    }
+
+    // ───────────── State ─────────────
+    const STORE = 'vh-passport-v1';
+    let stamps = new Set<string>();
+    try { stamps = new Set(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch { /* private mode */ }
+    const save = () => { try { localStorage.setItem(STORE, JSON.stringify([...stamps])); } catch { /* ignore */ } };
+    const counted = lms.filter((l) => !l.placeholder);
+
+    const S = {
+      cur: { ...W.start }, from: { ...W.start }, to: { ...W.start }, t: 1, moving: false, dir: 'right' as Dir,
+      path: [] as P[], pending: null as Landmark | null, held: [] as Dir[],
+      otis: { x: W.start.x - 1, y: W.start.y }, oFrom: { x: W.start.x - 1, y: W.start.y }, oTo: { x: W.start.x - 1, y: W.start.y }, oDir: 'right' as Dir,
+    };
+    let region = regionOf(S.cur.x) ?? 'pp';
+    const visited = new Set<string>([region]);
+    let cardOpen = false;
+    let opener: HTMLElement = canvas;
+    let marker: { p: P; at: number } | null = null;
+    const hearts: { x: number; y: number; at: number }[] = [];
+    const steam: { x: number; y: number; at: number }[] = [];
+    const leaves = Array.from({ length: 10 }, (_, i) => ({ x: 25 * T + ((i * 37) % (11 * T)), y: (i * 53) % (PLAY * T), s: 0.3 + (i % 3) * 0.12, col: ['#d9662b', '#e0a32e', '#b8432f'][i % 3] }));
+
+    const dirTo = (a: P, b: P): Dir => (b.x > a.x ? 'right' : b.x < a.x ? 'left' : b.y > a.y ? 'down' : 'up');
+    function tryStep(d: Dir) {
+      S.dir = d;
+      const n = { x: S.cur.x + D[d].x, y: S.cur.y + D[d].y };
+      if (!walkable(n)) return false;
+      S.from = { ...S.cur }; S.to = n; S.t = 0; S.moving = true;
+      S.oFrom = { ...S.otis }; S.oTo = { ...S.cur };
+      if (S.oFrom.x !== S.oTo.x || S.oFrom.y !== S.oTo.y) S.oDir = dirTo(S.oFrom, S.oTo);
+      return true;
+    }
+    function faceRect(l: Landmark) {
+      const p = S.cur;
+      S.dir = p.y < l.y ? 'down' : p.y >= l.y + l.h ? 'up' : p.x < l.x ? 'right' : 'left';
+    }
+    function arrived() {
+      const r = regionOf(S.cur.x);
+      if (r && r !== region) { region = r; visited.add(r); updateWhere(); updatePassport(); }
+    }
+    function update(dt: number) {
+      if (S.moving) {
+        S.t += dt / STEP_MS;
+        if (S.t >= 1) { S.t = 1; S.moving = false; S.cur = { ...S.to }; S.otis = { ...S.oTo }; arrived(); }
+      }
+      if (!S.moving && !cardOpen) {
+        const d = S.held[S.held.length - 1];
+        if (d) { S.path = []; S.pending = null; marker = null; tryStep(d); }
+        else if (S.path.length) { const n = S.path.shift()!; if (!tryStep(dirTo(S.cur, n))) { S.path = []; S.pending = null; } }
+        else if (S.pending) { const l = S.pending; S.pending = null; marker = null; faceRect(l); openCard(l, canvas); }
+      }
+    }
+
+    // ───────────── UI: place label, passport, postcard, list ─────────────
+    const whereEl = root.querySelector<HTMLElement>('.mw__where-text')!;
+    const countEl = root.querySelector<HTMLElement>('.mw__pp-count')!;
+    const card = root.querySelector<HTMLElement>('.mw__card')!;
+    const cardRegion = card.querySelector<HTMLElement>('.mw__card-region')!;
+    const cardTitle = card.querySelector<HTMLElement>('.mw__card-title')!;
+    const cardText = card.querySelector<HTMLElement>('.mw__card-text')!;
+    const cardDone = card.querySelector<HTMLElement>('.mw__card-done')!;
+    const cardClose = card.querySelector<HTMLButtonElement>('.mw__card-close')!;
+    const regionById = (id: string) => W.regions.find((r) => r.id === id)!;
+
+    function updateWhere() {
+      const r = regionById(region);
+      whereEl.textContent = `${r.name}, ${r.country} · ${r.blurb}`;
+    }
+    function updatePassport() {
+      root!.querySelectorAll<HTMLElement>('.mw__stamp').forEach((el) => {
+        const on = stamps.has(el.dataset.stamp!);
+        el.classList.toggle('is-stamped', on);
+        const l = lms.find((x) => x.id === el.dataset.stamp)!;
+        el.setAttribute('aria-label', `${l.title}: ${on ? 'stamped' : 'not stamped yet'}`);
+      });
+      root!.querySelectorAll<HTMLElement>('.mw__pp-region').forEach((el) => {
+        const id = el.dataset.region!;
+        el.classList.toggle('is-visited', visited.has(id));
+        el.classList.toggle('is-complete', counted.filter((l) => l.region === id).every((l) => stamps.has(l.id)));
+      });
+      const n = counted.filter((l) => stamps.has(l.id)).length;
+      countEl.textContent = `${n}/${counted.length}`;
+      root!.querySelectorAll<HTMLElement>('.mw__go').forEach((b) => {
+        const on = stamps.has(b.dataset.go!);
+        b.classList.toggle('is-stamped', on);
+        b.querySelector('.mw__go-sr')!.textContent = on ? ' (stamped)' : '';
+      });
+    }
+    function openCard(l: Landmark, from: HTMLElement) {
+      cardOpen = true; opener = from;
+      const r = regionById(l.region);
+      cardRegion.textContent = `${r.name}, ${r.country}`;
+      cardTitle.textContent = l.title;
+      cardText.textContent = l.text;
+      card.classList.toggle('is-placeholder', !!l.placeholder);
+      const fresh = !l.placeholder && !stamps.has(l.id);
+      if (fresh) { stamps.add(l.id); save(); updatePassport(); }
+      card.classList.toggle('is-fresh', fresh);
+      cardDone.hidden = !counted.every((x) => stamps.has(x.id));
+      card.hidden = false;
+      if (from !== canvas) cardClose.focus({ preventScroll: true });
+    }
+    function closeCard(restore = true) {
+      if (!cardOpen) return;
+      cardOpen = false; card.hidden = true;
+      if (restore) opener.focus({ preventScroll: true });
+    }
+    cardClose.addEventListener('click', () => closeCard());
+    card.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeCard(); } });
+
+    root.querySelector('.mw__reset')!.addEventListener('click', () => {
+      stamps.clear(); save(); visited.clear(); visited.add(region);
+      closeCard(false); updatePassport();
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('.mw__go').forEach((btn) => btn.addEventListener('click', () => {
+      const l = lms.find((x) => x.id === btn.dataset.go)!;
+      // teleport next to the landmark (bottom side first), then open its postcard
+      const spots: P[] = [];
+      for (let i = l.x; i < l.x + l.w; i++) spots.push({ x: i, y: l.y + l.h });
+      for (let j = l.y; j < l.y + l.h; j++) spots.push({ x: l.x - 1, y: j }, { x: l.x + l.w, y: j });
+      for (let i = l.x; i < l.x + l.w; i++) spots.push({ x: i, y: l.y - 1 });
+      const spot = spots.find(walkable);
+      if (spot) {
+        S.cur = { ...spot }; S.from = { ...spot }; S.to = { ...spot }; S.moving = false; S.path = []; S.pending = null; marker = null;
+        const o = Object.values(D).map((d) => ({ x: spot.x + d.x, y: spot.y + d.y })).find(walkable) ?? spot;
+        S.otis = { ...o }; S.oFrom = { ...o }; S.oTo = { ...o };
+        arrived(); faceRect(l);
+      }
+      closeCard(false);
+      openCard(l, btn);
+      root!.querySelector('.mw__stage')!.scrollIntoView({ block: 'nearest', behavior: RM ? 'auto' : 'smooth' });
+    }));
+
+    // ───────────── Input ─────────────
+    const KEYS: Record<string, Dir> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+    function interact() {
+      if (cardOpen) { closeCard(); return; }
+      const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
+      const l = landmarkAt(f) ?? lms.find((x) => adjacentTo(S.cur, x));
+      if (l && !S.moving) { faceRect(l); openCard(l, canvas); return; }
+      if (Math.abs(S.otis.x - S.cur.x) + Math.abs(S.otis.y - S.cur.y) <= 1) hearts.push({ x: S.otis.x * T + 8, y: S.otis.y * T, at: performance.now() });
+    }
+    canvas.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const d = KEYS[e.code];
+      if (d) { e.preventDefault(); if (cardOpen) closeCard(); if (!S.held.includes(d)) S.held.push(d); return; }
+      if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) interact(); return; }
+      if (e.code === 'Escape' && cardOpen) { e.preventDefault(); closeCard(); }
+    });
+    canvas.addEventListener('keyup', (e) => { const d = KEYS[e.code]; if (d) S.held = S.held.filter((x) => x !== d); });
+    canvas.addEventListener('blur', () => { S.held = []; });
+
+    const tileFrom = (e: PointerEvent): P => {
+      const r = canvas.getBoundingClientRect();
+      return { x: Math.floor(((e.clientX - r.left) / r.width) * COLS), y: Math.floor(((e.clientY - r.top) / r.height) * ROWS) };
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      canvas.focus({ preventScroll: true });
+      const p = tileFrom(e);
+      if (p.y >= PLAY) return;
+      closeCard(false);
+      const start = S.moving ? S.to : S.cur;
+      const l = landmarkAt(p);
+      if (l) {
+        const path = bfs(start, (q) => adjacentTo(q, l));
+        if (path) { S.path = path; S.pending = l; marker = null; }
+        return;
+      }
+      if (p.x === S.otis.x && p.y === S.otis.y) { hearts.push({ x: p.x * T + 8, y: p.y * T, at: performance.now() }); return; }
+      const target = walkable(p) ? p : null;
+      if (!target) return;
+      const path = bfs(start, (q) => q.x === target.x && q.y === target.y);
+      if (path) { S.path = path; S.pending = null; marker = { p: target, at: performance.now() }; }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const p = tileFrom(e);
+      canvas.style.cursor = landmarkAt(p) ? 'pointer' : 'default';
+    });
+
+    // ───────────── Render ─────────────
+    function render(now: number) {
+      const c = ctx;
+      c.drawImage(ground, 0, 0);
+
+      // water shimmer
+      for (const w of waterTiles) {
+        const ph = RM ? 0 : Math.floor(now / 450);
+        const v = (hash(w.x, w.y) + ph) % 4;
+        px(c, w.x <= 12 ? '#9cc4b0' : '#9ad7ee', w.x * T + ((v * 5) % 11), w.y * T + 4 + v * 2, 4, 1);
+      }
+
+      // everything with depth, sorted by the y of its base
+      const objs: { y: number; draw: () => void }[] = [];
+      for (const t of trees) objs.push({ y: (t.y + 1) * T, draw: () => drawTree(t) });
+      for (const r of [...lms, ...decor]) objs.push({ y: (r.y + r.h) * T, draw: () => drawRect(r, now) });
+      const k = S.moving ? S.t : 1;
+      const pX = S.from.x + (S.to.x - S.from.x) * k, pY = S.from.y + (S.to.y - S.from.y) * k;
+      const oX = S.oFrom.x + (S.oTo.x - S.oFrom.x) * k, oY = S.oFrom.y + (S.oTo.y - S.oFrom.y) * k;
+      const step = S.moving && Math.floor(now / 110) % 2 === 1;
+      objs.push({ y: (oY + 1) * T - 0.5, draw: () => {
+        c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(Math.round(oX * T) + 3, Math.round(oY * T) + 14, 10, 2);
+        sprite(step ? OTIS_B : OTIS_A, OTIS_PAL, Math.round(oX * T), Math.round(oY * T) + 3, S.oDir === 'left');
+      } });
+      objs.push({ y: (pY + 1) * T, draw: () => {
+        const X = Math.round(pX * T), Y = Math.round(pY * T) - 9;
+        c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(X + 4, Y + 23, 8, 2);
+        const head = S.dir === 'up' ? HEAD_BACK : S.dir === 'down' ? HEAD_FRONT : HEAD_SIDE;
+        const body = S.dir === 'up' ? BODY_BACK : S.dir === 'down' ? BODY_FRONT : BODY_SIDE;
+        const flip = S.dir === 'left';
+        sprite(head, PAL, X, Y, flip); sprite(body, PAL, X, Y + 10, flip); sprite(step ? LEGS_WALK : LEGS_STAND, PAL, X, Y + 17, flip);
+      } });
+      objs.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+
+      // atmosphere: lanterns, konbini glow, steam, mist, leaves, golden hour
+      const glow = (x: number, y: number, r: number, rgb: string, a: number) => {
+        const gr = c.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+        c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2);
+      };
+      const flick = (i: number) => (RM ? 0.4 : 0.32 + 0.12 * Math.sin(now / 130 + i * 2.1));
+      for (const l of lms) {
+        const X = l.x * T, Y = l.y * T;
+        if (l.kind === 'foodstalls') [[8, 13], [23, 13], [40, 13], [55, 13]].forEach(([dx, dy], i) => glow(X + dx, Y + dy, 14, '255,180,80', flick(i)));
+        if (l.kind === 'konbini') glow(X + 24, Y + 34, 40, '255,250,210', RM ? 0.3 : 0.26 + 0.04 * Math.sin(now / 700));
+        if (l.kind === 'onsen' && !RM) {
+          if (Math.random() < 0.25) steam.push({ x: X + 12 + Math.random() * (l.w * T - 24), y: Y + 30, at: now });
+        }
+      }
+      for (let i = steam.length - 1; i >= 0; i--) {
+        const s = steam[i], age = (now - s.at) / 1800;
+        if (age > 1) { steam.splice(i, 1); continue; }
+        c.fillStyle = `rgba(255,255,255,${0.5 * (1 - age)})`;
+        c.fillRect(Math.round(s.x + Math.sin(age * 6 + s.x) * 3), Math.round(s.y - age * 30), 2, 2);
+      }
+      // Karuizawa mist
+      c.save(); c.beginPath(); c.rect(13 * T, 0, 11 * T, PLAY * T); c.clip();
+      for (let i = 0; i < 6; i++) {
+        const span = 11 * T + 120;
+        const x = 13 * T - 60 + ((i * 71 + (RM ? 0 : now * 0.006 * (i % 2 ? 1 : 0.6))) % span);
+        c.fillStyle = 'rgba(236,243,246,0.13)';
+        c.beginPath(); c.ellipse(x, 30 + i * 44, 52, 9, 0, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+      // Boston leaves
+      if (!RM) for (const lf of leaves) {
+        lf.y += lf.s; lf.x += Math.sin((now / 600) + lf.y / 20) * 0.25;
+        if (lf.y > PLAY * T) { lf.y = -4; lf.x = 25 * T + Math.random() * 11 * T; }
+        px(c, lf.col, lf.x, lf.y, 2, 1);
+      }
+      // Phnom Penh golden hour
+      const gh = c.createLinearGradient(0, 0, 0, PLAY * T);
+      gh.addColorStop(0, 'rgba(255,196,110,0.20)'); gh.addColorStop(1, 'rgba(255,140,70,0.08)');
+      c.fillStyle = gh; c.fillRect(0, 0, 12 * T + 8, PLAY * T);
+      // Boston autumn warmth
+      c.fillStyle = 'rgba(255,150,60,0.05)'; c.fillRect(25 * T, 0, 11 * T, PLAY * T);
+
+      // landmark glows + stamps
+      lms.forEach((l, i) => {
+        const X = l.x * T, Y = l.y * T, Wd = l.w * T, H = l.h * T;
+        if (!stamps.has(l.id)) {
+          const a = RM ? 0.7 : 0.45 + 0.35 * Math.sin(now / 380 + i);
+          c.strokeStyle = `rgba(255,226,122,${a})`; c.lineWidth = 1;
+          c.strokeRect(X - 1.5, Y - 1.5, Wd + 3, H + 3);
+          const by = Y - 7 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 1.5));
+          const sx = X + Wd / 2;
+          px(c, `rgba(255,240,160,${0.6 + a * 0.4})`, sx - 1, by - 2, 2, 6); px(c, `rgba(255,240,160,${0.6 + a * 0.4})`, sx - 3, by, 6, 2);
+        } else {
+          const sx = X + Wd - 4, sy = Y - 2;
+          px(c, '#c8463a', sx - 3, sy - 2, 7, 5); px(c, '#c8463a', sx - 2, sy - 3, 5, 7);
+          px(c, '#fff', sx - 1, sy + 1); px(c, '#fff', sx, sy + 2); px(c, '#fff', sx + 1, sy + 1); px(c, '#fff', sx + 2, sy);
+        }
+      });
+
+      // walk-target marker
+      if (marker) {
+        const age = (now - marker.at) / 600;
+        if (age > 1 && !S.path.length) marker = null;
+        else { const X = marker.p.x * T, Y = marker.p.y * T; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.strokeRect(X + 3.5, Y + 3.5, 9, 9); }
+      }
+      // "!" bubble when something can be inspected
+      if (!cardOpen && !S.moving) {
+        const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
+        if (landmarkAt(f) || lms.some((x) => adjacentTo(S.cur, x))) {
+          const X = Math.round(pX * T) + 4, Y = Math.round(pY * T) - 22 + (RM ? 0 : Math.round(Math.sin(now / 200)));
+          px(c, '#2b1d17', X - 1, Y - 1, 10, 11); px(c, '#fff', X, Y, 8, 9); px(c, '#c8463a', X + 3, Y + 1, 2, 5); px(c, '#c8463a', X + 3, Y + 7, 2, 1);
+        }
+      }
+      // hearts for Otis
+      for (let i = hearts.length - 1; i >= 0; i--) {
+        const h = hearts[i], age = (now - h.at) / 1000;
+        if (age > 1) { hearts.splice(i, 1); continue; }
+        const X = Math.round(h.x - 3), Y = Math.round(h.y - 4 - age * 14);
+        c.globalAlpha = 1 - age;
+        px(c, '#e2476b', X, Y, 2, 2); px(c, '#e2476b', X + 3, Y, 2, 2); px(c, '#e2476b', X, Y + 1, 5, 2); px(c, '#e2476b', X + 1, Y + 3, 3, 1); px(c, '#e2476b', X + 2, Y + 4, 1, 1);
+        c.globalAlpha = 1;
+      }
+    }
+
+    // ───────────── Loop (pauses when the map is off-screen) ─────────────
+    let last = performance.now(), visible = false, running = false;
+    function frame(now: number) {
+      if (!visible) { running = false; return; }
+      update(Math.min(50, now - last)); last = now;
+      render(now);
+      requestAnimationFrame(frame);
+    }
+    new IntersectionObserver(([en]) => {
+      visible = en.isIntersecting;
+      if (visible && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+    }).observe(canvas);
+
+    updateWhere(); updatePassport(); render(performance.now());
+  }
+</script>
+
+<style>
+  .mw {
+    max-width: 1040px; margin: 0 auto; padding: clamp(0.6rem, 2vw, 1rem);
+    background: #2b2420; border-radius: 18px; color: #f8f1e4;
+    box-shadow: 10px 10px 0 rgba(29, 43, 52, 0.18);
+  }
+  .mw__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
+  .mw__where { margin: 0; font: 0.78rem var(--font-mono); letter-spacing: 0.06em; color: #f0e2cc; }
+  .mw__reset {
+    padding: 0.2rem 0; border: 0; background: none; color: #cdbfae; cursor: pointer;
+    font: 0.72rem var(--font-mono); letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .mw__reset:hover { color: var(--ochre); }
+  .mw__reset:focus-visible, .mw__go:focus-visible, .mw__card-close:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; }
+
+  .mw__stage { position: relative; }
+  .mw__screen { position: relative; border-radius: 10px; overflow: hidden; border: 3px solid #1a1512; }
+  .mw__screen canvas {
+    display: block; width: 100%; height: auto; aspect-ratio: 36 / 20;
+    image-rendering: pixelated; image-rendering: crisp-edges; background: #2b2420; touch-action: manipulation;
+  }
+  .mw__screen canvas:focus-visible { outline: 3px solid var(--ochre); outline-offset: -3px; }
+
+  /* Passport: sits on the bottom two tile rows of the canvas */
+  .mw__passport {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 10%;
+    display: flex; align-items: center; gap: clamp(0.35rem, 1.6vw, 1rem); padding: 0 2%;
+    font: clamp(0.5rem, 1.15vw, 0.74rem) var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #cdbfae;
+    pointer-events: none;
+  }
+  .mw__pp-title { color: var(--ochre); font-weight: 500; }
+  .mw__pp-region { display: inline-flex; align-items: center; gap: 0.3em; padding-left: clamp(0.35rem, 1.4vw, 0.9rem); border-left: 1px solid #4a3a30; }
+  .mw__pp-region.is-visited .mw__pp-name { color: #f8f1e4; }
+  .mw__pp-region.is-complete .mw__pp-name { color: var(--ochre); }
+  .mw__pp-name { margin-right: 0.2em; }
+  .mw__stamp {
+    position: relative; display: inline-block; width: 1.5em; height: 1.5em; border-radius: 50%;
+    border: 1.5px dashed #6b5a4e;
+  }
+  .mw__stamp.is-stamped { border: 1.5px solid #c8463a; background: #c8463a; }
+  .mw__stamp.is-stamped::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 0.95em; }
+  .mw__pp-count { margin-left: auto; color: #f8f1e4; }
+  @media (max-width: 560px) { .mw__pp-name, .mw__pp-title { display: none; } .mw__pp-region:first-of-type { border-left: 0; padding-left: 0; } }
+
+  /* Postcard */
+  .mw__card {
+    position: absolute; top: 6%; left: 50%; transform: translateX(-50%) rotate(-1deg);
+    width: min(360px, 72%); padding: 1rem 1.1rem 1rem;
+    background: #fff8e6; color: #2b1d17; border-radius: 6px;
+    box-shadow: 0 0 0 4px #fff8e6, 0 0 0 5px #c49a63, 0 14px 30px rgba(0, 0, 0, 0.35);
+  }
+  .mw__card[hidden] { display: none; }
+  .mw__card-region { margin: 0 0 0.15rem; font: 500 0.68rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: #9b4a25; }
+  .mw__card-title { margin: 0 0 0.35rem; font: 600 1.9rem/1 'Caveat', cursive; color: #2b1d17; padding-right: 4rem; }
+  .mw__card-text { margin: 0 0 0.8rem; font-size: 0.92rem; line-height: 1.45; }
+  .mw__card-done { margin: -0.3rem 0 0.8rem; font-size: 0.86rem; font-weight: 600; }
+  .mw__card-done a { color: #9b4a25; }
+  .mw__card-done[hidden] { display: none; }
+  .mw__card-seal {
+    position: absolute; top: 0.8rem; right: 0.8rem; padding: 0.2rem 0.45rem; border: 2px solid #c8463a; border-radius: 6px;
+    font: 600 0.62rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #c8463a; transform: rotate(8deg);
+  }
+  .mw__card.is-placeholder .mw__card-seal { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mw__card:not([hidden]) { animation: mw-in 0.2s var(--ease); }
+    .mw__card.is-fresh .mw__card-seal { animation: mw-stamp 0.45s 0.1s var(--ease) both; }
+    @keyframes mw-in { from { opacity: 0; transform: translateX(-50%) translateY(8px) rotate(-1deg); } }
+    @keyframes mw-stamp { from { opacity: 0; transform: rotate(8deg) scale(2.2); } }
+  }
+  .mw__card-close {
+    min-height: 36px; padding: 0 0.9rem; border: 0; border-radius: 8px; background: #4a2f1f; color: #fff8e6;
+    font: 600 0.82rem var(--font-body); cursor: pointer;
+  }
+  .mw__card-close:hover { background: #9b4a25; }
+  @media (max-width: 640px) {
+    .mw__card { position: relative; top: auto; left: auto; transform: none; width: auto; margin: 0.8rem 0.3rem 0.2rem; }
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes mw-in { from { opacity: 0; transform: translateY(8px); } }
+    }
+  }
+
+  .mw__hint { margin: 0.6rem 0 0; font: 0.72rem/1.6 var(--font-mono); color: #cdbfae; }
+  .mw__hint kbd { font: inherit; padding: 0 0.3rem; border: 1px solid #6b5a4e; border-radius: 4px; }
+  .mw__hint-touch { display: none; }
+  @media (hover: none), (pointer: coarse) { .mw__hint-mouse { display: none; } .mw__hint-touch { display: inline; } }
+
+  .mw__list { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #4a3a30; }
+  .mw__list-title { margin: 0 0 0.6rem; font: 600 0.95rem var(--font-body); color: #f8f1e4; }
+  .mw__list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.8rem 1.2rem; }
+  .mw__list h3 { margin: 0 0 0.35rem; font: 500 0.7rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ochre); }
+  .mw__list h3 span { color: #a89887; }
+  .mw__list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .mw__go {
+    display: inline-flex; align-items: center; gap: 0.35rem; min-height: 36px; padding: 0 0.75rem;
+    border: 1.5px solid #6b5a4e; border-radius: 999px; background: #3d332d; color: #f8f1e4;
+    font: 500 0.82rem var(--font-body); cursor: pointer;
+  }
+  .mw__go:hover { border-color: var(--ochre); }
+  .mw__go-check { display: none; color: #ffb3a5; font-weight: 700; }
+  .mw__go.is-stamped .mw__go-check { display: inline; }
+  .mw__soon { color: #d8cbbb; font-size: 0.75rem; }
+</style>
