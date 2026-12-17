@@ -1,0 +1,54 @@
+---
+// "Hi, I'm Vorleak." with "Hi" cycling through the languages Vorleak speaks.
+const hellos = [
+  { word: 'Hi', lang: 'en', name: 'English' },
+  { word: 'សួស្តី', lang: 'km', name: 'Khmer' },
+  { word: 'สวัสดี', lang: 'th', name: 'Thai' },
+  { word: 'こんにちは', lang: 'ja', name: 'Japanese' },
+  { word: 'Bonjour', lang: 'fr', name: 'French' },
+];
+---
+<p class="eyebrow greet fade-up">
+  <span class="visually-hidden">Hi, I'm Vorleak.</span>
+  <span class="greet__live" aria-hidden="true">
+    <span class="greet__word" data-greet={JSON.stringify(hellos)}>Hi</span><span>, I'm Vorleak.</span>
+    <span class="greet__lang">English</span>
+  </span>
+</p>
+
+<script>
+  const el = document.querySelector<HTMLElement>('[data-greet]');
+  const tag = document.querySelector<HTMLElement>('.greet__lang');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (el && tag && !still) {
+    const hellos: { word: string; lang: string; name: string }[] = JSON.parse(el.dataset.greet!);
+    let i = 0;
+    setInterval(() => {
+      if (document.hidden) return;
+      el.classList.add('is-out'); tag.classList.add('is-out');
+      setTimeout(() => {
+        i = (i + 1) % hellos.length;
+        el.textContent = hellos[i].word;
+        el.lang = hellos[i].lang;
+        tag.textContent = hellos[i].name;
+        el.classList.remove('is-out'); tag.classList.remove('is-out');
+      }, 280);
+    }, 2400);
+  }
+</script>
+
+<style>
+  .greet__word {
+    display: inline-block; letter-spacing: 0.02em; text-transform: none;
+    color: var(--coral-deep); font-weight: 500;
+    transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+  }
+  .greet__word.is-out { opacity: 0; transform: translateY(-0.4em); }
+  .greet__lang {
+    display: inline-block; margin-left: 0.6rem; padding: 0.05rem 0.5rem;
+    border: 1px solid var(--hair); border-radius: 999px;
+    font-size: 0.62rem; letter-spacing: 0.12em; color: var(--muted);
+    transition: opacity 0.28s var(--ease);
+  }
+  .greet__lang.is-out { opacity: 0; }
+</style>

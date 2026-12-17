@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/utils';
+---
+<Base title="Page not found" description="This page wandered off.">
+  <section class="lost paper-grid" aria-labelledby="lost-title">
+    <div class="container lost__inner">
+      <p class="eyebrow fade-up">Error 404</p>
+      <h1 id="lost-title" class="fade-up delay-1">This page slipped my <em>memory.</em></h1>
+      <p class="lost__lead fade-up delay-2">Which, as a memory nerd, I find a little embarrassing. Let’s get you somewhere real.</p>
+      <div class="lost__actions fade-up delay-3">
+        <a class="btn btn--primary" href={url('/')}>Take me home <span aria-hidden="true">→</span></a>
+        <button class="btn lost__jump" type="button">Jump anywhere <kbd aria-hidden="true">/</kbd></button>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  document.querySelector('.lost__jump')?.addEventListener('click', () => document.dispatchEvent(new CustomEvent('open-jump')));
+</script>
+
+<style>
+  .lost { min-height: 70vh; display: grid; align-items: center; padding-block: 6rem; }
+  .lost h1 { font-size: clamp(3rem, 8vw, 6rem); line-height: 0.95; max-width: 14ch; margin: 0 0 1.25rem; }
+  .lost h1 em { color: var(--coral); }
+  .lost__lead { font-size: 1.2rem; color: var(--muted); max-width: 36rem; }
+  .lost__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+  .lost__jump kbd { font: 500 0.7rem var(--font-mono); padding: 0 0.35rem; border: 1px solid var(--line); border-radius: 4px; margin-left: 0.25rem; }
+</style>

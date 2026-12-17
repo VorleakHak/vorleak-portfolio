@@ -1,0 +1,191 @@
+---
+// A floating "20-second memory test" that follows you around the site.
+// Words flash one at a time; then you pick the ones you saw from a grid.
+import { url } from '../lib/utils';
+const memoryLab = url('/work/memory-lab');
+---
+<div class="mt-float" hidden>
+  <button class="mt-float__open" type="button" aria-label="Take a 20-second memory test">
+    <span class="mt-float__icon" aria-hidden="true">🧠</span>
+    <span class="mt-float__text">Test your memory <span class="mt-float__sub">20 sec</span></span>
+  </button>
+  <button class="mt-float__x" type="button" aria-label="Hide the memory test">×</button>
+</div>
+
+<dialog class="mt" aria-labelledby="mt-title">
+  <button class="mt__close" type="button" aria-label="Close">×</button>
+
+  <section class="mt__step" data-step="intro">
+    <p class="mt__eyebrow">A tiny experiment</p>
+    <h2 id="mt-title" class="mt__title">Can you trust your <em>memory?</em></h2>
+    <p>Eight words will flash by, one at a time. Then pick out the ones you saw.</p>
+    <button class="btn btn--primary mt__start" type="button">I’m ready</button>
+  </section>
+
+  <section class="mt__step" data-step="show" hidden>
+    <p class="mt__eyebrow" aria-live="polite"><span class="mt__count">1</span> of 8</p>
+    <p class="mt__word" aria-live="assertive"></p>
+    <div class="mt__dots" aria-hidden="true"></div>
+  </section>
+
+  <section class="mt__step" data-step="pick" hidden>
+    <p class="mt__eyebrow">Which ones did you see?</p>
+    <div class="mt__grid" role="group" aria-label="Words to choose from"></div>
+    <button class="btn btn--primary mt__done" type="button">Show my results</button>
+  </section>
+
+  <section class="mt__step" data-step="result" hidden>
+    <p class="mt__eyebrow">Your results</p>
+    <h2 class="mt__title mt__score" tabindex="-1"></h2>
+    <ol class="mt__curve" aria-label="Words in the order you saw them"></ol>
+    <p class="mt__note"></p>
+    <p class="mt__explain">Most people remember the <strong>first and last</strong> words best and lose the middle. Psychologists call it the <strong>serial position effect.</strong></p>
+    <div class="mt__actions">
+      <a class="btn btn--primary" href={memoryLab}>See the game I built on this <span aria-hidden="true">→</span></a>
+      <button class="btn mt__again" type="button">Try again</button>
+    </div>
+  </section>
+</dialog>
+
+<script>
+  const POOL = ['apple','river','candle','tiger','window','pencil','garden','rocket','violin','pillow','marble','castle','lemon','anchor','feather','button','jacket','island','mirror','penguin','ladder','basket','cookie','dragon','helmet','orange','planet','saddle','teapot','wallet','kettle','parrot'];
+  const float = document.querySelector<HTMLElement>('.mt-float');
+  const dlg = document.querySelector<HTMLDialogElement>('dialog.mt');
+  if (float && dlg && typeof dlg.showModal === 'function') {
+    const $ = <T extends Element>(s: string) => dlg.querySelector<T>(s)!;
+    const steps = [...dlg.querySelectorAll<HTMLElement>('.mt__step')];
+    let timers: number[] = [];
+    let targets: string[] = [];
+    const show = (name: string) => steps.forEach((s) => (s.hidden = s.dataset.step !== name));
+    const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+    const clear = () => { timers.forEach(clearTimeout); timers = []; };
+
+    if (!sessionStorage.getItem('mt-hidden')) setTimeout(() => (float.hidden = false), 1800);
+    float.querySelector('.mt-float__x')!.addEventListener('click', () => { float.hidden = true; sessionStorage.setItem('mt-hidden', '1'); });
+
+    const open = () => { clear(); show('intro'); dlg.showModal(); $<HTMLButtonElement>('.mt__start').focus(); };
+    float.querySelector('.mt-float__open')!.addEventListener('click', open);
+    document.addEventListener('memory-test', open);
+    $('.mt__close').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', clear);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+    const start = () => {
+      const picks = shuffle(POOL).slice(0, 16);
+      targets = picks.slice(0, 8);
+      const lures = picks.slice(8);
+      show('show');
+      const word = $<HTMLElement>('.mt__word'), count = $<HTMLElement>('.mt__count'), dots = $<HTMLElement>('.mt__dots');
+      dots.innerHTML = targets.map(() => '<span></span>').join('');
+      targets.forEach((w, i) => {
+        timers.push(window.setTimeout(() => {
+          word.textContent = w; count.textContent = String(i + 1);
+          word.classList.remove('is-in'); void word.offsetWidth; word.classList.add('is-in');
+          dots.children[i]?.classList.add('is-on');
+        }, i * 1100));
+      });
+      timers.push(window.setTimeout(() => {
+        const grid = $<HTMLElement>('.mt__grid');
+        grid.innerHTML = '';
+        shuffle([...targets, ...lures]).forEach((w) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'mt__chip'; b.textContent = w; b.setAttribute('aria-pressed', 'false');
+          b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')));
+          grid.appendChild(b);
+        });
+        show('pick');
+        (grid.firstElementChild as HTMLElement)?.focus();
+      }, targets.length * 1100 + 300));
+    };
+    $('.mt__start').addEventListener('click', start);
+    $('.mt__again').addEventListener('click', start);
+
+    $('.mt__done').addEventListener('click', () => {
+      const chosen = new Set([...dlg.querySelectorAll('.mt__chip[aria-pressed="true"]')].map((b) => b.textContent!));
+      const hits = targets.filter((w) => chosen.has(w)).length;
+      const falseAlarms = [...chosen].filter((w) => !targets.includes(w)).length;
+      $('.mt__score').textContent = `You remembered ${hits} of 8`;
+      $('.mt__curve').innerHTML = targets.map((w, i) => {
+        const got = chosen.has(w);
+        return `<li class="${got ? 'is-hit' : ''}"><span class="mt__bar"></span><span class="mt__pos">${i + 1}</span><span class="visually-hidden">${w}: ${got ? 'remembered' : 'missed'}</span></li>`;
+      }).join('');
+      $('.mt__note').textContent = falseAlarms
+        ? `You also “remembered” ${falseAlarms} word${falseAlarms > 1 ? 's' : ''} that never appeared. That’s normal: familiar-feeling words trick everyone.`
+        : 'No false memories, either. Impressive!';
+      show('result');
+      $<HTMLElement>('.mt__score').focus();
+    });
+  }
+</script>
+
+<style>
+  .mt-float {
+    position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 40;
+    display: flex; align-items: flex-start;
+  }
+  .mt-float[hidden] { display: none; }
+  .mt-float__open {
+    display: inline-flex; align-items: center; gap: 0.6rem;
+    min-height: 52px; padding: 0.45rem 1.1rem 0.45rem 0.55rem;
+    border: 2px solid var(--ink); border-radius: 999px; background: var(--ochre); color: var(--ink);
+    font: 600 0.9rem var(--font-body); cursor: pointer;
+    box-shadow: 4px 4px 0 var(--ink);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  }
+  .mt-float__open:hover { transform: translate(-2px, -2px) rotate(-2deg); box-shadow: 6px 6px 0 var(--ink); }
+  .mt-float__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--card); font-size: 1.2rem; }
+  .mt-float__text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
+  .mt-float__sub { font: 0.66rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+  .mt-float__x {
+    width: 28px; height: 28px; margin: -8px 0 0 -14px; border-radius: 50%;
+    border: 2px solid var(--ink); background: var(--card); color: var(--ink);
+    font: 700 1rem/1 var(--font-body); cursor: pointer;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mt-float { animation: mt-pop 0.5s var(--ease) both, mt-bob 3.2s ease-in-out 0.5s infinite; }
+    @keyframes mt-pop { from { opacity: 0; transform: translateY(20px) scale(0.8); } }
+    @keyframes mt-bob { 50% { transform: translateY(-6px) rotate(1.5deg); } }
+    .mt-float:hover { animation-play-state: paused; }
+  }
+  @media (max-width: 600px) {
+    .mt-float__text { display: none; }
+    .mt-float__open { padding: 0.45rem; }
+  }
+
+  .mt {
+    width: min(92vw, 520px); padding: 2rem clamp(1.25rem, 4vw, 2.25rem);
+    border: 2px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink);
+    box-shadow: 8px 8px 0 var(--ink);
+  }
+  .mt::backdrop { background: rgba(29, 43, 52, 0.5); }
+  .mt__close { position: absolute; top: 0.6rem; right: 0.6rem; width: 44px; height: 44px; border: 0; background: none; font-size: 1.6rem; color: var(--muted); cursor: pointer; }
+  .mt__close:hover { color: var(--ink); }
+  .mt__eyebrow { margin: 0 0 0.5rem; font: 0.72rem var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal); }
+  .mt__title { font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; line-height: 1.05; margin: 0 0 0.75rem; }
+  .mt__title:focus { outline: none; }
+  .mt__step[hidden] { display: none; }
+  .mt__word { font-family: var(--font-display); font-size: clamp(3rem, 10vw, 4.5rem); text-align: center; margin: 1.5rem 0; min-height: 1.2em; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mt__word.is-in { animation: mt-word 0.35s var(--ease); }
+    @keyframes mt-word { from { opacity: 0; transform: scale(0.85); } }
+  }
+  .mt__dots { display: flex; justify-content: center; gap: 0.4rem; }
+  .mt__dots :global(span) { width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background 0.2s; }
+  .mt__dots :global(span.is-on) { background: var(--coral); }
+  .mt__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; margin: 1rem 0 1.5rem; }
+  :global(.mt__chip) {
+    min-height: 44px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--bg);
+    font: 500 0.95rem var(--font-body); color: var(--ink); cursor: pointer; transition: all 0.15s;
+  }
+  :global(.mt__chip:hover) { border-color: var(--ink); }
+  :global(.mt__chip[aria-pressed="true"]) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  :global(.mt__chip[aria-pressed="true"]::before) { content: '✓ '; }
+  .mt__curve { display: flex; align-items: flex-end; gap: 0.4rem; height: 90px; list-style: none; margin: 1rem 0; padding: 0; }
+  .mt__curve :global(li) { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 0.3rem; }
+  :global(.mt__bar) { width: 100%; height: 18%; border-radius: 6px 6px 2px 2px; background: var(--line); }
+  .mt__curve :global(li.is-hit .mt__bar) { height: calc(100% - 1.3rem); background: var(--teal); }
+  :global(.mt__pos) { font: 0.7rem var(--font-mono); color: var(--muted); }
+  .mt__note { font-size: 0.95rem; color: var(--muted); }
+  .mt__explain { font-size: 0.95rem; }
+  .mt__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+</style>

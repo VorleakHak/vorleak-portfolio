@@ -1115,3 +1115,14 @@ export const contact = {
   heading: "Let's *talk.*",
   line: 'Open to product design, UX, and marketing internships for Summer 2027.',
 };
+
+// ---------- Polaroid wall (About page) ----------
+// Swap these for personal photos: drop files in /public/images/me/ and update src/caption.
+export type Polaroid = { src: string; alt: string; caption: string };
+export const polaroids: Polaroid[] = [
+  { src: '/images/headshot.jpg', alt: 'Vorleak smiling outdoors in front of palm trees', caption: 'Hi, it’s me!' },
+  { src: '/images/la-colaborativa/team-session.jpg', alt: 'Working session with La Colaborativa staff and the project team', caption: 'Working session at La Colaborativa' },
+  { src: '/images/expressit/team.jpg', alt: 'Selfie with the ExpressIt project team and client', caption: 'Team ExpressIt, Fall ’26' },
+  { src: '/images/la-colaborativa/kiosk-photo.png', alt: 'The intake kiosk on its stand', caption: 'Our kiosk, live!' },
+  { src: '/images/owl-head/cover.jpg', alt: 'VR headset and controllers on a table', caption: 'VR testing at the IDEA Lab' },
+];

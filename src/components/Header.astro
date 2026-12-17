@@ -16,11 +16,21 @@ const onAbout = Astro.url.pathname.replace(/\/$/, '').endsWith('/about');
         <li><a href={h('work')}>Work</a></li>
         <li><a href={url('/about')} aria-current={onAbout ? 'page' : undefined}>About</a></li>
         <li><a href={url(site.resume)} target="_blank" rel="noopener">Resume<span class="visually-hidden"> (PDF, opens in a new tab)</span></a></li>
+        <li>
+          <button class="jump-btn" type="button" aria-label="Jump anywhere" aria-keyshortcuts="/ Control+K Meta+K">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <kbd aria-hidden="true">/</kbd>
+          </button>
+        </li>
         <li><a class="nav-cta" href={h('contact')}>Contact <span aria-hidden="true">↗</span></a></li>
       </ul>
     </nav>
   </div>
 </header>
+
+<script>
+  document.querySelector('.jump-btn')?.addEventListener('click', () => document.dispatchEvent(new CustomEvent('open-jump')));
+</script>
 
 <style>
   .site-header {
@@ -60,12 +70,22 @@ const onAbout = Astro.url.pathname.replace(/\/$/, '').endsWith('/about');
     transition: transform 0.25s var(--ease);
   }
   nav a.nav-cta:hover { color: var(--bg); transform: translateY(-2px); }
+  .jump-btn {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    min-width: 44px; min-height: 40px; justify-content: center; padding: 0 0.55rem;
+    border: 1px solid var(--hair); border-radius: 999px; background: var(--card);
+    color: var(--muted); cursor: pointer; transition: color 0.2s, transform 0.25s var(--ease), border-color 0.2s;
+  }
+  .jump-btn:hover { color: var(--ink); border-color: var(--ink); transform: translateY(-2px); }
+  .jump-btn kbd { font: 500 0.7rem var(--font-mono); padding: 0 0.35rem; border: 1px solid var(--line); border-radius: 4px; }
+  @media (hover: none), (max-width: 600px) { .jump-btn kbd { display: none; } }
   @media (min-width: 768px) { nav ul { gap: 1.25rem; } }
   /* Small phones: tighten so the name + all four links fit */
   @media (max-width: 420px) {
     .logo { font-size: 1.4rem; }
     nav a { padding: 0 0.4rem; font-size: 0.85rem; }
     nav a.nav-cta { margin-left: 0.15rem; padding: 0 0.75rem; }
+    .jump-btn { min-width: 40px; padding: 0; }
     .nav-cta span[aria-hidden] { display: none; }
   }
 </style>
