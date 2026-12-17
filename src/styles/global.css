@@ -147,7 +147,7 @@ a:hover { color: var(--coral-deep); text-decoration-color: currentColor; }
 /* Mono eyebrow label */
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 400;
   line-height: 1.5;
   letter-spacing: 0.16em;
