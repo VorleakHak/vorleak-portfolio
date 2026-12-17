@@ -7,7 +7,7 @@ const home = url('/').replace(/\/?$/, '/');
 type Item = { group: string; label: string; hint?: string; href?: string; action?: string; external?: boolean; keywords?: string };
 const items: Item[] = [
   { group: 'Pages', label: 'Home', href: home, keywords: 'start top' },
-  { group: 'Pages', label: 'About me', href: url('/about'), keywords: 'bio off the clock photos polaroid' },
+  { group: 'Pages', label: 'About me', href: url('/about'), keywords: 'bio off the clock photos member cards' },
   ...caseStudies.map((c) => ({ group: 'Work', label: c.title, hint: c.shortTitle, href: url(`/work/${c.slug}`), keywords: c.tags.join(' ') })),
   { group: 'Sections', label: 'All work', href: `${home}#work` },
   { group: 'Sections', label: 'Experience', href: `${home}#experience`, keywords: 'jobs timeline' },

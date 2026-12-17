@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Media from '../components/Media.astro';
 import OffClock from '../components/OffClock.astro';
-import PolaroidWall from '../components/PolaroidWall.astro';
+import BadgeWall from '../components/BadgeWall.astro';
 import { site, home, about } from '../content';
 import { url, emph } from '../lib/utils';
 const homeUrl = url('/').replace(/\/?$/, '/');
@@ -32,7 +32,7 @@ const homeUrl = url('/').replace(/\/?$/, '/');
         <p class="eyebrow eyebrow--teal">{home.me.lead}</p>
         <h2 id="clock-title" set:html={emph(home.me.heading)} />
       </div>
-      <PolaroidWall />
+      <BadgeWall />
       <OffClock />
 
       <div class="about-cta">

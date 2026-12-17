@@ -227,31 +227,73 @@ function drawTree(ctx: CanvasRenderingContext2D, tx: number, ty: number, theme: 
   }
 }
 
+// Tiny 3x5 pixel font for building signs
+const FONT: Record<string, string> = {
+  'A': '.#.#.#####.##.#', 'B': '##.#.###.#.###.', 'C': '.###..#..#...##', 'D': '##.#.##.##.###.', 'E': '####..##.#..###', 'F': '####..##.#..#..', 'G': '.###..#.##.#.##', 'H': '#.##.#####.##.#', 'I': '###.#..#..#.###', 'J': '..#..#..##.#.#.', 'K': '#.##.###.#.##.#', 'L': '#..#..#..#..###', 'M': '#.########.##.#', 'N': '##.#.##.##.##.#', 'O': '.#.#.##.##.#.#.', 'P': '##.#.###.#..#..', 'Q': '.#.#.##.###..##', 'R': '##.#.###.#.##.#', 'S': '.###...#...###.', 'T': '###.#..#..#..#.', 'U': '#.##.##.##.####', 'V': '#.##.##.##.#.#.', 'W': '#.##.########.#', 'X': '#.##.#.#.#.##.#', 'Y': '#.##.#.#..#..#.', 'Z': '###..#.#.#..###', '7': '###..#.#..#..#.', '-': '......###......', ' ': '...............',
+};
+function pixText(ctx: CanvasRenderingContext2D, str: string, cx: number, y: number, color: string) {
+  const w = str.length * 4 - 1;
+  let x = Math.round(cx - w / 2);
+  ctx.fillStyle = color;
+  for (const ch of str.toUpperCase()) {
+    const g = (FONT[ch] ?? FONT[' ']).padEnd(15, '.');
+    for (let i = 0; i < 15; i++) if (g[i] === '#') ctx.fillRect(x + (i % 3), y + Math.floor(i / 3), 1, 1);
+    x += 4;
+  }
+}
+
 // ---------------- Buildings & props ----------------
 function drawSpot(ctx: CanvasRenderingContext2D, s: Spot, time: number) {
   const X = s.x * T, Y = s.y * T, W = s.w * T, H = s.h * T;
   const R = (a: number, b: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(X + a, Y + b, w, h); };
-  const windows = (y: number, c: string, frame = '#5d4037') => { for (let i = 6; i < W - 10; i += 14) { R(i, y, 8, 7, frame); R(i + 1, y + 1, 6, 5, c); } };
+  const windows = (y: number, c: string, frame = '#5d4037', step = 14) => { for (let i = 6; i < W - 10; i += step) { R(i, y, 8, 7, frame); R(i + 1, y + 1, 6, 5, c); } };
   const door = (c: string) => { R(W / 2 - 4, H - 12, 8, 12, '#3e2723'); R(W / 2 - 3, H - 11, 6, 11, c); R(W / 2 + 1, H - 6, 1, 1, '#ffd54f'); };
+  const sign = (str: string, y: number, bg: string, fg: string) => { const w = str.length * 4 + 3; R(W / 2 - w / 2, y, w, 9, bg); pixText(ctx, str, X + W / 2, Y + y + 2, fg); };
+  const bricks = (y0: number, base: string, line: string) => { R(0, y0, W, H - y0, base); for (let yy = y0 + 3; yy < H; yy += 4) { R(0, yy, W, 1, line); for (let xx = ((yy / 4) % 2) * 3; xx < W; xx += 6) R(xx, yy - 3, 1, 3, line); } };
+  const steam = (cx: number, cy: number, n: number) => {
+    if (!time) return;
+    for (let i = 0; i < n; i++) {
+      const t = ((time / 30 + i * 37) % 60) / 60;
+      ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - t)})`;
+      ctx.fillRect(X + cx + Math.round(Math.sin(t * 6 + i) * 3) + i * 9, Y + cy - Math.round(t * 22), 3, 3);
+    }
+  };
   switch (s.kind) {
+    // ---------- Phnom Penh ----------
     case 'house':
       R(2, 16, W - 4, H - 16, '#f1e3c8'); R(2, H - 2, W - 4, 2, '#d7c29e');
       for (let i = 0; i < 14; i++) R(i - 2, 15 - i, W - 2 * (i - 2), 1, i % 3 ? '#c0573e' : '#a8452f');
-      windows(22, '#bfe3f2'); door('#8d6e63'); R(4, H - 6, 6, 4, '#e57373'); R(W - 10, H - 6, 6, 4, '#ffb74d');
+      windows(22, '#bfe3f2'); door('#8d6e63');
+      R(4, H - 6, 6, 4, '#e57373'); R(W - 10, H - 6, 6, 4, '#ffb74d');
+      // three little shoes by the door: me + two sisters
+      R(W / 2 - 12, H - 2, 3, 2, '#ec407a'); R(W / 2 + 9, H - 2, 3, 2, '#42a5f5'); R(W / 2 + 13, H - 2, 3, 2, '#ffca28');
       break;
-    case 'temple':
-      R(8, 22, W - 16, H - 22, '#f4e4b8'); R(6, H - 4, W - 12, 4, '#e0c98f');
-      for (let tier = 0; tier < 3; tier++) { const inset = 4 + tier * 7, yy = 20 - tier * 7; R(inset, yy, W - inset * 2, 4, '#c9a227'); R(inset - 3, yy + 3, 3, 2, '#c9a227'); R(W - inset, yy + 3, 3, 2, '#c9a227'); R(inset + 2, yy + 4, W - inset * 2 - 4, 2, '#8e2b2b'); }
-      R(W / 2 - 1, -4, 2, 6, '#e6c34a'); R(W / 2 - 2, -6, 4, 2, '#f2d675');
-      door('#8e2b2b');
+    case 'pagoda': {
+      const gold = '#d9a62b', gold2 = '#f2cd5c', red = '#a8322d';
+      R(6, H - 18, W - 12, 18, '#f7ecd2'); R(2, H - 4, W - 4, 4, '#e3cf9f'); R(4, H - 6, W - 8, 2, '#cdb47c');
+      for (let i = 10; i < W - 10; i += 8) R(i, H - 17, 2, 13, gold);
+      R(W / 2 - 4, H - 13, 8, 13, red); R(W / 2 - 3, H - 12, 6, 2, gold);
+      // three stacked roofs with upswept (chofa) tips
+      [[0, 20, 2], [6, 13, 9], [12, 7, 16]].forEach(([inset, yy]) => {
+        R(inset, yy, W - inset * 2, 4, red); R(inset, yy, W - inset * 2, 1, gold2); R(inset, yy + 4, W - inset * 2, 1, gold);
+        R(inset - 2, yy - 2, 2, 3, gold); R(inset - 3, yy - 4, 1, 2, gold2); R(W - inset, yy - 2, 2, 3, gold); R(W - inset + 2, yy - 4, 1, 2, gold2);
+      });
+      // spire
+      R(W / 2 - 3, 0, 6, 7, gold); R(W / 2 - 2, -6, 4, 6, gold2); R(W / 2 - 1, -12, 2, 6, gold); R(W / 2, -15, 1, 3, gold2);
       break;
-    case 'market': {
-      R(2, 18, W - 4, H - 18, '#8d6e63');
-      for (let i = 0; i < W - 4; i += 6) { R(2 + i, 10, 3, 9, '#e53935'); R(5 + i, 10, 3, 9, '#fafafa'); }
-      R(0, 18, W, 2, '#c62828');
-      const fruit = ['#ffb300', '#7cb342', '#e53935', '#fb8c00', '#8e24aa'];
-      for (let i = 0; i < 9; i++) R(6 + i * 6, 26 + (i % 2) * 4, 4, 3, fruit[i % fruit.length]);
-      R(0, H - 8, W, 8, '#a1887f'); R(0, H - 8, W, 1, '#6d4c41');
+    }
+    case 'fishmarket': {
+      // blue tarp awning on poles, ice table with fish, baskets
+      R(2, 8, 2, H - 8, '#6d4c41'); R(W - 4, 8, 2, H - 8, '#6d4c41');
+      for (let i = 0; i < W; i += 8) { R(i, 4, 4, 8, '#1e6fb0'); R(i + 4, 4, 4, 8, '#e3f2fd'); }
+      for (let i = 0; i < W; i += 4) R(i, 12, 2, 2, i % 8 ? '#e3f2fd' : '#1e6fb0');
+      sign('FISH', 14, '#fff', '#1e6fb0');
+      R(4, 26, W - 8, 10, '#cfeef6'); R(4, 36, W - 8, 3, '#8d6e63'); R(6, 39, 2, 9, '#6d4c41'); R(W - 8, 39, 2, 9, '#6d4c41');
+      const fish = ['#9fb3c0', '#c0cdd6', '#e08a5b', '#9fb3c0', '#b0bec5', '#e08a5b'];
+      fish.forEach((c, i) => { const fx = 7 + i * 9, fy = 27 + (i % 2) * 4; R(fx, fy, 6, 3, c); R(fx + 6, fy - 1, 2, 5, c); R(fx + 1, fy + 1, 1, 1, '#222'); });
+      R(8, H - 7, 9, 7, '#c8a165'); R(9, H - 6, 7, 2, '#a1887f'); R(W - 18, H - 7, 9, 7, '#c8a165'); R(W - 16, H - 9, 2, 3, '#e08a5b'); R(W - 13, H - 9, 2, 3, '#9fb3c0');
+      // price tag: everything negotiable
+      R(W - 16, 20, 10, 5, '#fff59d'); R(W - 14, 22, 6, 1, '#5d4037');
       break;
     }
     case 'tuktuk':
@@ -264,46 +306,86 @@ function drawSpot(ctx: CanvasRenderingContext2D, s: Spot, time: number) {
       R(10, -2 + bob, 20, 8, '#ef5350'); R(12, 0 + bob, 16, 3, '#ffcdd2');
       break;
     }
-    case 'cottage':
-      R(2, 18, W - 4, H - 18, '#a1764e'); for (let yy = 20; yy < H; yy += 4) R(2, yy, W - 4, 1, '#8a6240');
-      for (let i = 0; i < 16; i++) R(i - 3, 17 - i, W - 2 * (i - 3), 1, '#455a64');
-      R(W - 14, -4, 6, 10, '#6d4c41'); windows(24, '#fff3c4'); door('#5d4037');
+    // ---------- Karuizawa ----------
+    case 'isak':
+      // modern campus building: concrete, timber, lots of glass
+      R(0, 10, W, H - 10, '#e6e2da'); R(0, 6, W, 5, '#5d6b75'); R(0, 10, W, 1, '#3e4a52');
+      for (let i = 4; i < W - 4; i += 12) { R(i, 14, 9, 14, '#3e4a52'); R(i + 1, 15, 7, 12, '#a9d4e8'); R(i + 1, 15, 2, 12, '#d4ecf6'); }
+      for (let i = 0; i < W; i += 3) R(i, 30, 2, H - 30, i % 6 ? '#b07a45' : '#94643a');
+      sign('UWC ISAK', 0, '#1d4f91', '#fff');
+      R(W / 2 - 5, H - 13, 10, 13, '#3e4a52'); R(W / 2 - 4, H - 12, 8, 12, '#a9d4e8');
       break;
-    case 'cafe':
-      R(2, 14, W - 4, H - 14, '#fbe9e7'); R(0, 10, W, 6, '#2e7d32'); for (let i = 0; i < W; i += 8) R(i, 15, 4, 3, '#2e7d32');
-      windows(22, '#ffe0b2'); door('#6d4c41');
-      R(W - 12, H - 14, 8, 8, '#4e342e'); R(W - 11, H - 13, 6, 6, '#fff'); R(W - 9, H - 11, 2, 2, '#6d4c41');
+    case 'konbini':
+      R(0, 8, W, H - 8, '#fafafa'); R(0, H - 2, W, 2, '#bdbdbd');
+      R(0, 8, W, 3, '#f57c00'); R(0, 11, W, 3, '#2e7d32'); R(0, 14, W, 3, '#d32f2f');
+      R(4, 1, 14, 9, '#fff'); R(5, 2, 12, 7, '#2e7d32'); pixText(ctx, '7', X + 11, Y + 3, '#fff');
+      R(3, 20, W - 6, H - 22, '#7a8a94'); R(4, 21, W - 8, H - 24, '#cfe8f3');
+      for (let i = 8; i < W - 6; i += 10) { R(i, 24, 6, 2, '#ffb74d'); R(i, 28, 6, 2, '#81c784'); R(i, 32, 6, 2, '#e57373'); }
+      R(W / 2 - 1, 21, 2, H - 23, '#7a8a94');
       break;
-    case 'lantern':
-      R(5, 12, 6, 4, '#9e9e9e'); R(7, 6, 2, 6, '#9e9e9e'); R(3, 4, 10, 2, '#757575'); R(5, -1, 6, 5, '#bdbdbd'); R(6, 0, 4, 3, '#ffe082'); R(4, -3, 8, 2, '#757575');
+    case 'onsen': {
+      R(0, 2, W, H - 2, '#8d8d8d');
+      for (let i = 0; i < W; i += 6) { R(i, 1, 5, 4, '#9e9e9e'); R(i + 2, H - 4, 5, 4, '#7d7d7d'); }
+      R(0, 4, 4, H - 6, '#9e9e9e'); R(W - 4, 4, 4, H - 6, '#9e9e9e');
+      R(4, 5, W - 8, H - 9, '#6fc3c9'); R(6, 8, 10, 1, '#b9ecef'); R(W - 22, 14, 12, 1, '#b9ecef');
+      R(W - 12, -6, 2, 10, '#5d4037'); R(W - 16, -10, 10, 6, '#f5e6c8'); R(W - 14, -8, 6, 1, '#c62828'); R(W - 14, -6, 4, 1, '#c62828');
+      steam(8, 6, 6);
       break;
-    case 'tufts':
-      R(0, 14, W, H - 14, '#e9e2d3'); R(0, H - 3, W, 3, '#cfc6b3');
-      for (let i = 0; i < 12; i++) R(W / 2 - 30 + i * 2.5, 14 - i, 60 - i * 5, 1, '#5b7fb3');
-      for (let i = 6; i < W - 4; i += 10) R(i, 18, 3, H - 21, '#fff');
-      R(W / 2 - 10, 2, 20, 3, '#3e5f91'); door('#3e5f91');
-      R(W / 2 - 1, -8, 2, 8, '#5d4037'); R(W / 2 + 1, -8, 6, 4, '#4f86c6');
+    }
+    // ---------- Boston ----------
+    case 'carmichael':
+      bricks(14, '#a4452f', '#83351f');
+      R(0, 12, W, 3, '#f5f0e6'); windows(18, '#fff3c4', '#f5f0e6', 12); windows(H - 16, '#fff3c4', '#f5f0e6', 12);
+      // white portico + pediment
+      R(W / 2 - 14, 20, 28, H - 20, '#f5f0e6');
+      for (let i = 0; i < 9; i++) R(W / 2 - 14 + i * 1.5, 19 - i, 28 - i * 3, 1, '#f5f0e6');
+      for (let i = 0; i < 4; i++) R(W / 2 - 12 + i * 7, 22, 3, H - 23, '#ffffff');
+      door('#2e4a62');
+      // cupola
+      R(W / 2 - 5, -2, 10, 8, '#f5f0e6'); R(W / 2 - 3, 0, 6, 4, '#4a5d6e'); R(W / 2 - 4, -6, 8, 4, '#4f6f5a'); R(W / 2 - 1, -10, 2, 4, '#c9a227');
+      sign('CARMICHAEL', 4, '#2e4a62', '#fff');
       break;
     case 'studio':
       R(2, 8, W - 4, H - 8, '#fdf6e3'); R(0, 6, W, 4, '#1d2b34');
       R(6, 14, W - 12, 14, '#1d2b34'); R(7, 15, W - 14, 12, '#ebc766');
       R(10, 18, 8, 6, '#da5f44'); R(20, 17, 10, 3, '#3c726e'); R(20, 22, 14, 2, '#fff'); R(36, 18, 12, 6, '#fff');
       door('#da5f44');
+      sign('STUDIO', -2, '#da5f44', '#fff');
       break;
-    case 'theatre': {
-      R(2, 12, W - 4, H - 12, '#7b1f2b'); R(0, 8, W, 6, '#4a1018');
-      R(8, 14, W - 16, 8, '#1d1d1d');
-      const blink = Math.floor(time / 300) % 2;
-      for (let i = 9; i < W - 9; i += 4) R(i, 15, 2, 2, (i / 4 + blink) % 2 ? '#ffe082' : '#ffb300');
-      R(14, 18, W - 28, 2, '#fff');
-      R(W / 2 - 6, H - 14, 12, 14, '#e53935'); R(W / 2 - 6, H - 14, 2, 14, '#b71c1c'); R(W / 2 + 4, H - 14, 2, 14, '#b71c1c');
+    case 'faneuil':
+      bricks(12, '#b5553d', '#8e3f2b');
+      R(0, 10, W, 3, '#f5f0e6'); R(0, H - 3, W, 3, '#d6cdbd');
+      for (let i = 6; i < W - 8; i += 11) { R(i, 16, 7, 9, '#f5f0e6'); R(i + 1, 18, 5, 7, '#3e4a52'); R(i + 2, 16, 3, 1, '#f5f0e6'); R(i, H - 15, 7, 9, '#f5f0e6'); R(i + 1, H - 14, 5, 8, '#fff3c4'); }
+      // gable + cupola + golden grasshopper weathervane
+      for (let i = 0; i < 8; i++) R(10 + i * 3, 9 - i, W - 20 - i * 6, 1, '#8e3f2b');
+      R(W / 2 - 4, -6, 8, 8, '#f5f0e6'); R(W / 2 - 2, -4, 4, 4, '#4a5d6e'); R(W / 2 - 3, -9, 6, 3, '#f5f0e6'); R(W / 2 - 1, -13, 2, 4, '#c9a227');
+      R(W / 2 - 3, -16, 6, 2, '#e8b923'); R(W / 2 + 2, -17, 2, 1, '#e8b923'); R(W / 2 - 3, -14, 1, 1, '#e8b923'); R(W / 2 + 1, -14, 1, 1, '#e8b923');
+      sign('FANEUIL HALL', 25, '#f5f0e6', '#8e3f2b');
+      // little market cart
+      R(2, H - 9, 12, 5, '#2e7d32'); R(2, H - 12, 12, 3, '#fff'); R(3, H - 4, 3, 3, '#333'); R(10, H - 4, 3, 3, '#333');
+      break;
+    case 'jumbo': {
+      const g1 = '#8f9499', g2 = '#b4b9bd', g3 = '#6d7277';
+      R(2, H - 8, W - 4, 8, '#cfc6b3'); R(0, H - 3, W, 3, '#b3a993'); R(2, H - 8, W - 4, 1, '#e4dccb');
+      R(6, 8, 18, 12, g1); R(6, 8, 18, 2, g2);                     // body
+      R(7, 20, 4, 4, g3); R(19, 20, 4, 4, g3); R(11, 20, 3, 4, g1); // legs
+      R(22, 4, 8, 9, g1); R(22, 4, 8, 1, g2);                       // head
+      R(19, 5, 4, 8, g2); R(20, 6, 2, 6, '#d3c0c0');               // ear
+      R(28, 11, 3, 5, g1); R(29, 15, 2, 3, g1); R(30, 2, 2, 4, g1); // trunk raised
+      R(26, 7, 1, 1, '#222'); R(27, 12, 2, 1, '#f5f0e6');           // eye + tusk
+      R(4, 10, 2, 4, g3);                                           // tail
       break;
     }
-    case 'apartment':
-      R(2, 4, W - 4, H - 4, '#a0412d'); for (let yy = 7; yy < H; yy += 4) for (let xx = 2 + ((yy / 4) % 2) * 3; xx < W - 2; xx += 6) R(xx, yy, 1, 1, '#7f3221');
-      R(0, 2, W, 3, '#3e2723'); windows(9, '#fff3c4', '#f5f5f5'); windows(24, '#fff3c4', '#f5f5f5'); door('#1b5e20');
-      R(W / 2 - 6, H - 2, 12, 2, '#9e9e9e');
+    case 'common': {
+      // the bandstand on the Common
+      R(4, H - 6, W - 8, 6, '#d6cdbd'); R(6, H - 8, W - 12, 2, '#efe8db');
+      for (let i = 0; i < 5; i++) R(8 + i * ((W - 18) / 4), 14, 2, H - 22, '#fafafa');
+      R(6, 26, W - 12, 2, '#fafafa');
+      for (let i = 0; i < 10; i++) R(2 + i * 2.5, 13 - i, W - 4 - i * 5, 1, i % 2 ? '#2e6b4f' : '#357a5a');
+      R(W / 2 - 1, 0, 2, 4, '#c9a227');
+      sign('BOSTON COMMON', H + 1, '#2e6b4f', '#fff');
       break;
+    }
     case 'bench':
       R(1, 4, W - 2, 3, '#8d6e63'); R(1, 8, W - 2, 3, '#a1887f'); R(3, 11, 2, 5, '#424242'); R(W - 5, 11, 2, 5, '#424242');
       break;
@@ -311,7 +393,6 @@ function drawSpot(ctx: CanvasRenderingContext2D, s: Spot, time: number) {
       R(7, 6, 2, 10, '#5d4037');
       const c = s.kind === 'sign-t' ? '#1565c0' : s.kind === 'sign-train' ? '#2e7d32' : '#00897b';
       R(1, -2, 14, 10, '#fff'); R(2, -1, 12, 8, c);
-      ctx.fillStyle = '#fff';
       if (s.kind === 'sign-air') { R(4, 2, 8, 2, '#fff'); R(7, 0, 2, 6, '#fff'); R(5, 5, 6, 1, '#fff'); }
       else if (s.kind === 'sign-t') { R(4, 0, 8, 2, '#fff'); R(7, 0, 2, 6, '#fff'); }
       else { R(4, 0, 8, 5, '#fff'); R(5, 1, 6, 2, c); R(4, 5, 2, 1, '#fff'); R(10, 5, 2, 1, '#fff'); }

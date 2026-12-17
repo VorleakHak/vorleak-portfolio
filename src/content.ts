@@ -1116,13 +1116,19 @@ export const contact = {
   line: 'Open to product design, UX, and marketing internships for Summer 2027.',
 };
 
-// ---------- Polaroid wall (About page) ----------
-// Swap these for personal photos: drop files in /public/images/me/ and update src/caption.
-export type Polaroid = { src: string; alt: string; caption: string };
-export const polaroids: Polaroid[] = [
-  { src: '/images/headshot.jpg', alt: 'Vorleak smiling outdoors in front of palm trees', caption: 'Hi, it’s me!' },
-  { src: '/images/la-colaborativa/team-session.jpg', alt: 'Working session with La Colaborativa staff and the project team', caption: 'Working session at La Colaborativa' },
-  { src: '/images/expressit/team.jpg', alt: 'Selfie with the ExpressIt project team and client', caption: 'Team ExpressIt, Fall ’26' },
-  { src: '/images/la-colaborativa/kiosk-photo.png', alt: 'The intake kiosk on its stand', caption: 'Our kiosk, live!' },
-  { src: '/images/owl-head/cover.jpg', alt: 'VR headset and controllers on a table', caption: 'VR testing at the IDEA Lab' },
+// ---------- Member-card wall (About page) ----------
+// Each card hangs from a lanyard. Swap in personal photos: drop files in /public/images/me/
+// and update src + the fields. Keep values short (they're handwritten on the card).
+export type Badge = {
+  src: string; alt: string;
+  title: [string, string];          // big two-line header, e.g. ['MEMBER', 'CARD']
+  club: string;                     // small line under the header
+  fields: [string, string][];       // up to 3 [label, value] pairs
+};
+export const badges: Badge[] = [
+  { src: '/images/headshot.jpg', alt: 'Vorleak smiling outdoors in front of palm trees', title: ['MEMBER', 'CARD'], club: 'Vorleak Hak · off the clock', fields: [['Name', 'Vorleak'], ['Club', 'Tufts ’28'], ['Speaks', '4 languages']] },
+  { src: '/images/la-colaborativa/team-session.jpg', alt: 'Working session with La Colaborativa staff and the project team', title: ['TEAM', 'PASS'], club: 'La Colaborativa × Tufts', fields: [['Role', 'Project lead'], ['Club', 'Chelsea, MA'], ['Since', 'Jan 2026']] },
+  { src: '/images/la-colaborativa/kiosk-photo.png', alt: 'The intake kiosk on its stand', title: ['LAUNCH', 'CREW'], club: 'Bilingual intake kiosk', fields: [['Status', 'Live!'], ['Where', 'Front desk'], ['Since', 'June 2026']] },
+  { src: '/images/expressit/team.jpg', alt: 'Selfie with the ExpressIt project team and client', title: ['ALL', 'ACCESS'], club: 'ExpressIt marketing team', fields: [['Role', 'Co-captain'], ['Club', 'Boston'], ['Since', 'Fall 2026']] },
+  { src: '/images/owl-head/cover.jpg', alt: 'VR headset and controllers on a table', title: ['LAB', 'PASS'], club: 'Tufts IDEA Lab', fields: [['Role', 'UX research'], ['Club', 'Owl Head'], ['Since', 'Jan 2026']] },
 ];
