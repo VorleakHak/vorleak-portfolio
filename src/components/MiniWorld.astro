@@ -56,7 +56,7 @@ const WORLD = {
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { url } from '../lib/utils';
-const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png') } };
+const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png'), emotes: url('/images/game/vorleak-emotes.png') } };
 const json = JSON.stringify(config).replace(/</g, '\\u003c');
 const counted = WORLD.landmarks.filter((l) => !l.placeholder);
 ---
@@ -131,7 +131,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   type P = { x: number; y: number };
   type Landmark = { id: string; region: string; kind: string; title: string; text: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type Region = { id: string; name: string; country: string; blurb: string; from: number; to: number };
-  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string } };
+  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string; emotes: string } };
   type Rect = { kind: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type C2 = CanvasRenderingContext2D;
   type Tree = { x: number; y: number; type: string; v: number };
@@ -398,6 +398,13 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     // Sprite sheets: 4 walk frames per row; rows = down, up, right (left is mirrored)
     const loadImg = (src: string) => { const im = new Image(); im.src = src; return im; };
     const HER = { img: loadImg(W.sprites.her), w: 48, h: 68 }, DOG = { img: loadImg(W.sprites.otis), w: 44, h: 36 };
+    // Idle + emotes sheet: row 0 = idle loop (frame 4 blinks), row 1 = neutral, cheer, heart, wow, worried, sleep
+    const EMO = { img: loadImg(W.sprites.emotes), w: 80, h: 80, ax: 34 };
+    const EMOTES = { cheer: 1, heart: 2, wow: 3, worried: 4, sleep: 5 } as const;
+    let emoteNow: { col: number; until: number } | null = null;
+    let idleSince = performance.now();
+    const emote = (name: keyof typeof EMOTES, ms = 1400) => { emoteNow = { col: EMOTES[name], until: performance.now() + ms }; };
+    const wake = () => { idleSince = performance.now(); if (emoteNow?.col === EMOTES.sleep) emoteNow = null; };
     const ready = (s: { img: HTMLImageElement }) => s.img.complete && s.img.naturalWidth > 0;
     const rowOf = (d: Dir) => (d === 'down' ? 0 : d === 'up' ? 1 : 2);
     function drawFrame(sh: typeof HER, d: Dir, col: number, x: number, y: number) {
@@ -753,6 +760,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
     function update(dt: number) {
       if (S.moving) {
+        idleSince = performance.now(); if (emoteNow && emoteNow.col !== EMOTES.worried) emoteNow = null;
         S.t += dt / STEP_MS;
         if (S.t >= 1) { S.t = 1; S.moving = false; S.cur = { ...S.to }; S.otis = { ...S.oTo }; arrived(); }
       }
@@ -815,7 +823,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       cardText.textContent = l.text;
       card.classList.toggle('is-placeholder', !!l.placeholder);
       const fresh = !l.placeholder && !stamps.has(l.id);
-      if (fresh) { stamps.add(l.id); save(); updatePassport(); }
+      if (fresh) { stamps.add(l.id); save(); updatePassport(); emote('cheer', 1800); }
       card.classList.toggle('is-fresh', fresh);
       cardDone.hidden = !counted.every((x) => stamps.has(x.id));
       card.hidden = false;
@@ -860,10 +868,11 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
       const l = landmarkAt(f) ?? lms.find((x) => adjacentTo(S.cur, x));
       if (l && !S.moving) { faceRect(l); openCard(l, canvas); return; }
-      if (Math.abs(S.otis.x - S.cur.x) + Math.abs(S.otis.y - S.cur.y) <= 1) hearts.push({ x: S.otis.x * T + 16, y: S.otis.y * T + 4, at: performance.now() });
+      if (Math.abs(S.otis.x - S.cur.x) + Math.abs(S.otis.y - S.cur.y) <= 1) { hearts.push({ x: S.otis.x * T + 16, y: S.otis.y * T + 4, at: performance.now() }); emote('heart'); }
     }
     canvas.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      wake();
       const d = KEYS[e.code];
       if (d) { e.preventDefault(); if (cardOpen) closeCard(); if (!S.held.includes(d)) S.held.push(d); return; }
       if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) interact(); return; }
@@ -882,6 +891,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       canvas.focus({ preventScroll: true });
+      wake();
       const p = tileFrom(e);
       if (!p || p.y >= PLAY) return;
       closeCard(false);
@@ -892,7 +902,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         if (path) { S.path = path; S.pending = l; marker = null; }
         return;
       }
-      if (p.x === S.otis.x && p.y === S.otis.y) { hearts.push({ x: p.x * T + 16, y: p.y * T + 4, at: performance.now() }); return; }
+      if (p.x === S.otis.x && p.y === S.otis.y) { hearts.push({ x: p.x * T + 16, y: p.y * T + 4, at: performance.now() }); emote('heart'); return; }
       const target = walkable(p) ? p : null;
       if (!target) return;
       const path = bfs(start, (q) => q.x === target.x && q.y === target.y);
@@ -968,6 +978,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       sayEl.textContent = LINES[lineIdx++ % LINES.length];
       sayEl.hidden = false;
       sayUntil = now + 2200;
+      emote('worried', 2200);
     }
     function placeSay(now: number, pX: number, pY: number) {
       if (sayEl.hidden) return;
@@ -977,6 +988,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
 
     // ───────────── Render ─────────────
+    let couldInspect = false;
     function render(now: number) {
       const c = ctx;
       const k = S.moving ? S.t : 1;
@@ -1018,8 +1030,24 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         box(c, sx, sy - 6, 7, 6, '#2b2b2b'); px(c, tr ? (on ? '#ff4b3a' : '#5a1a14') : '#5a1a14', sx + 1, sy - 5, 2, 2); px(c, tr ? (on ? '#5a1a14' : '#ff4b3a') : '#5a1a14', sx + 4, sy - 5, 2, 2);
       }
 
+      // landmark sparkles + stamps (depth-sorted, so people walk in front of them)
+      const drawMark = (l: Landmark, i: number) => {
+        const X = l.x * T, Y = l.y * T, Wd = l.w * T;
+        const top = l.kind === 'angkor' ? Math.max(18, Y - 34) : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y + 2 : Y - 6;
+        if (!stamps.has(l.id)) {
+          const a = RM ? 0.8 : 0.55 + 0.35 * Math.sin(now / 380 + i);
+          const by = top - 8 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 2)), sx = X + Wd / 2;
+          const col = `rgba(255,236,140,${a})`;
+          px(c, col, sx - 1, by - 5, 3, 13); px(c, col, sx - 6, by, 13, 3); px(c, `rgba(255,255,255,${a})`, sx - 1, by, 3, 3);
+        } else {
+          const sx = X + Wd / 2, sy = top - 6;
+          blob(c, ell(sx, sy, 7, 7), '#c8463a', '#7a2a22');
+          px(c, '#fff', sx - 3, sy, 2, 2); px(c, '#fff', sx - 1, sy + 2, 2, 2); px(c, '#fff', sx + 1, sy, 2, 2); px(c, '#fff', sx + 3, sy - 2, 2, 2);
+        }
+      };
       // everything with depth, sorted by the y of its base
       const objs: { y: number; draw: () => void }[] = [];
+      lms.forEach((l, i) => objs.push({ y: ['angkor', 'isak', 'jumbo'].includes(l.kind) ? (l.y + l.h) * T + 0.5 : l.y * T - 1, draw: () => drawMark(l, i) }));
       for (const t of trees) if (onScreen(t.x * T - 32, t.y * T - 48, T + 64, T + 56)) objs.push({ y: (t.y + 1) * T, draw: () => blit(c, t) });
       for (const r of [...lms, ...decor]) if (onScreen(r.x * T - PADX, r.y * T - PADT, r.w * T + PADX * 2, r.h * T + PADT)) objs.push({ y: (r.y + r.h) * T, draw: () => { blit(c, r); drawAnim(c, r, now); } });
       const step = S.moving && Math.floor(now / 120) % 2 === 1;
@@ -1036,8 +1064,19 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       } });
       objs.push({ y: (pY + 1) * T, draw: () => {
         if (ready(HER)) {
-          shadow(c, Math.round(pX * T) + 16, Math.round(pY * T) + T - 3, 12, 3, 0.25);
-          drawFrame(HER, S.dir, walkCol, Math.round(pX * T) + 16 - HER.w / 2, Math.round(pY * T) + T - 2 - HER.h);
+          const fx = Math.round(pX * T) + 16, fy = Math.round(pY * T) + T - 2;
+          shadow(c, fx, fy - 1, 12, 3, 0.25);
+          if (emoteNow && now > emoteNow.until) emoteNow = null;
+          const asleep = !S.moving && !cardOpen && now - idleSince > 9000;
+          if (!S.moving && ready(EMO) && (emoteNow || asleep || S.dir === 'down')) {
+            // emotes, naps, or the idle loop with a blink (only for the front-facing pose)
+            const col = emoteNow ? emoteNow.col : asleep ? EMOTES.sleep : now % 3800 < 160 ? 4 : [0, 1, 2, 3][Math.floor(now / 450) % 4];
+            const row = emoteNow || asleep ? 1 : 0;
+            c.drawImage(EMO.img, col * EMO.w, row * EMO.h, EMO.w, EMO.h, fx - EMO.ax, fy - EMO.h, EMO.w, EMO.h);
+            return;
+          }
+          const bob = !S.moving && !RM && Math.floor(now / 700) % 2 ? 1 : 0; // gentle breathing when standing
+          drawFrame(HER, S.dir, walkCol, fx - HER.w / 2, fy - HER.h + bob);
           return;
         }
         const X = Math.round(pX * T), Y = Math.round(pY * T) + T - 49;
@@ -1100,22 +1139,6 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       c.fillStyle = gh; c.fillRect(0, 0, 12 * T + 16, WH);
       c.fillStyle = 'rgba(255,150,60,0.05)'; c.fillRect(25 * T, 0, 11 * T, WH);
 
-      // landmark sparkles + stamps
-      lms.forEach((l, i) => {
-        const X = l.x * T, Y = l.y * T, Wd = l.w * T;
-        const top = l.kind === 'angkor' ? Math.max(18, Y - 34) : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y + 2 : Y - 6;
-        if (!stamps.has(l.id)) {
-          const a = RM ? 0.8 : 0.55 + 0.35 * Math.sin(now / 380 + i);
-          const by = top - 8 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 2)), sx = X + Wd / 2;
-          const col = `rgba(255,236,140,${a})`;
-          px(c, col, sx - 1, by - 5, 3, 13); px(c, col, sx - 6, by, 13, 3); px(c, `rgba(255,255,255,${a})`, sx - 1, by, 3, 3);
-        } else {
-          const sx = X + Wd / 2, sy = top - 6;
-          blob(c, ell(sx, sy, 7, 7), '#c8463a', '#7a2a22');
-          px(c, '#fff', sx - 3, sy, 2, 2); px(c, '#fff', sx - 1, sy + 2, 2, 2); px(c, '#fff', sx + 1, sy, 2, 2); px(c, '#fff', sx + 3, sy - 2, 2, 2);
-        }
-      });
-
       // walk-target marker
       if (marker) {
         const age = (now - marker.at) / 600;
@@ -1123,9 +1146,11 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         else { const X = marker.p.x * T, Y = marker.p.y * T; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.strokeRect(X + 7, Y + 7, 18, 18); }
       }
       // "!" bubble when something can be inspected
-      if (!cardOpen && !S.moving) {
-        const f = { x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y };
-        if (landmarkAt(f) || lms.some((x) => adjacentTo(S.cur, x))) {
+      const canInspect = !cardOpen && !S.moving && (landmarkAt({ x: S.cur.x + D[S.dir].x, y: S.cur.y + D[S.dir].y }) || lms.some((x) => adjacentTo(S.cur, x)));
+      if (canInspect && !couldInspect) emote('wow', 900);
+      couldInspect = !!canInspect;
+      if (canInspect && !emoteNow) {
+        {
           const X = Math.round(pX * T) + 8, Y = Math.round(pY * T) + T - 94 + (RM ? 0 : Math.round(Math.sin(now / 200) * 2));
           box(c, X, Y, 16, 18, '#fff'); px(c, '#c8463a', X + 6, Y + 3, 4, 9); px(c, '#c8463a', X + 6, Y + 13, 4, 3);
         }
