@@ -56,7 +56,7 @@ const WORLD = {
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { url } from '../lib/utils';
-const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png'), emotes: url('/images/game/vorleak-emotes.png'), garden: url('/images/game/vorleak-garden.png'), items: url('/images/game/garden-items.png') } };
+const config = { ...WORLD, contactHref: url(WORLD.contactHref), sprites: { her: url('/images/game/vorleak.png'), otis: url('/images/game/otis.png'), emotes: url('/images/game/vorleak-emotes.png'), garden: url('/images/game/vorleak-garden.png'), items: url('/images/game/garden-items.png'), world: url('/images/game/') } };
 const json = JSON.stringify(config).replace(/</g, '\\u003c');
 const counted = WORLD.landmarks.filter((l) => !l.placeholder);
 ---
@@ -131,7 +131,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   type P = { x: number; y: number };
   type Landmark = { id: string; region: string; kind: string; title: string; text: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type Region = { id: string; name: string; country: string; blurb: string; from: number; to: number };
-  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string; emotes: string; garden: string; items: string } };
+  type World = { start: P; contactHref: string; regions: Region[]; landmarks: Landmark[]; sprites: { her: string; otis: string; emotes: string; garden: string; items: string; world: string } };
   type Rect = { kind: string; x: number; y: number; w: number; h: number; placeholder?: boolean };
   type C2 = CanvasRenderingContext2D;
   type Tree = { x: number; y: number; type: string; v: number };
@@ -365,17 +365,60 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       }
     }
 
+    // ───────────── Her art (public/images/game/*.png); the hand-drawn versions above are the fallback ─────────────
+    const WI = (n: string) => { const im = new Image(); im.src = W.sprites.world + n + '.png'; return im; };
+    const WA = {
+      tiles: WI('tiles'), angkor: WI('angkor'), isak: WI('isak'), food: WI('food'), fish: WI('fish'), boat: WI('boat'),
+      bench: WI('bench'), signal: WI('signal'), lilypad: WI('lilypad'), bridge: WI('bridge'), causeway: WI('causeway'),
+      bankStone: WI('bank-stone'), bankEarth: WI('bank-earth'), npcs: WI('onsen-npcs'),
+      trees: { palm: [WI('tree-palm-0'), WI('tree-palm-1')], pine: [WI('tree-pine-0'), WI('tree-pine-1')], autumn: [WI('tree-autumn-0'), WI('tree-autumn-1'), WI('tree-autumn-2')] } as Record<string, HTMLImageElement[]>,
+    };
+    const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+    // tiles.png, 4 × 3 of 32px: earth, earth+tufts, moss, moss+flowers / autumn grass, lawn, cobbles, brick / river, lotus pond, sandstone, rails
+    const TILE: Record<string, [number, number]> = { G: [0, 1], Q: [1, 1], S: [2, 1], R: [3, 1], I: [1, 1], L: [3, 2] };
+    function drawTileArt(c: C2, t: string, x: number, y: number) {
+      const X = x * T, Y = y * T, h = hash(x, y);
+      const put = (col: number, row: number) => c.drawImage(WA.tiles, col * 32, row * 32, 32, 32, X, Y, 32, 32);
+      switch (t) {
+        case 'T': put(h % 4 === 0 ? 1 : 0, 0); return true;
+        case 'M': put(h % 5 === 0 ? 3 : 2, 0); return true;
+        case 'G': case 'Q': case 'S': case 'R': case 'I': case 'L': put(...TILE[t]); return true;
+        case 'X': put(2, 1); for (const rx2 of [8, 22]) { px(c, '#4f555a', X + rx2, Y, 3, T); px(c, '#c2c9cf', X + rx2, Y, 1, T); } return true;
+        case 'B': put(0, 2); if (ok(WA.bridge)) c.drawImage(WA.bridge, X, Y); return true;
+        case 'C': put(1, 2); if (ok(WA.causeway)) c.drawImage(WA.causeway, X, Y); return true;
+        case 'W': case 'V': {
+          put(t === 'V' ? 1 : 0, 2);
+          const up = grid[y - 1]?.[x];
+          if (y > 0 && !isWater(up) && up !== 'B' && up !== 'C') { // bank face, seen from the front
+            const bank = t === 'V' || up === 'S' ? WA.bankStone : WA.bankEarth;
+            if (ok(bank)) c.drawImage(bank, 0, 0, 32, 22, X, Y, 32, 22);
+          }
+          if (!isWater(grid[y]?.[x - 1]) && x > 0 && grid[y][x - 1] !== 'C') px(c, 'rgba(10,30,30,0.25)', X, Y, 2, T);
+          if (!isWater(grid[y]?.[x + 1]) && x < COLS - 1 && grid[y][x + 1] !== 'C') px(c, 'rgba(10,30,30,0.25)', X + T - 2, Y, 2, T);
+          if (up === 'B') px(c, 'rgba(10,20,20,0.35)', X, Y, T, 5);
+          if (t === 'W' && h % 7 === 0 && up === 'W' && ok(WA.lilypad)) c.drawImage(WA.lilypad, X + 6 + (h % 12), Y + 8 + ((h >> 4) % 12));
+          return true;
+        }
+      }
+      return false;
+    }
+
     const ground = document.createElement('canvas');
     ground.width = WW; ground.height = WH;
     const g = ground.getContext('2d')!;
-    for (let y = 0; y < PLAY; y++) for (let x = 0; x < COLS; x++) drawTile(g, grid[y][x], x, y);
+    function buildGround() {
+    g.clearRect(0, 0, WW, WH);
+    for (let y = 0; y < PLAY; y++) for (let x = 0; x < COLS; x++) { if (!(ok(WA.tiles) && drawTileArt(g, grid[y][x], x, y))) drawTile(g, grid[y][x], x, y); }
     // a little wooden longboat on the river
-    { const bx = 5 * T, by = 16 * T + 8;
+    if (ok(WA.boat)) { shadow(g, 5 * T + 30, 16 * T + 22, 30, 4, 0.25); g.drawImage(WA.boat, 5 * T - 3, 16 * T - 9); }
+    else { const bx = 5 * T, by = 16 * T + 8;
       shadow(g, bx + 30, by + 14, 30, 4, 0.25);
       blob(g, [[bx + 4, by + 4, 52, 8], [bx, by + 2, 6, 6], [bx + 54, by + 2, 6, 6]], '#8a5a32');
       px(g, '#a8743f', bx + 4, by + 4, 52, 2); px(g, '#6b4428', bx + 4, by + 10, 52, 2);
       blob(g, [[bx + 20, by - 6, 22, 9]], '#d0483a'); px(g, '#e8705e', bx + 20, by - 6, 22, 2);
       px(g, OL, bx + 22, by + 3, 2, 2); px(g, OL, bx + 38, by + 3, 2, 2); }
+    }
+    buildGround();
     const waterTiles: P[] = [];
     grid.forEach((row, y) => row.forEach((t, x) => { if (isWater(t)) waterTiles.push({ x, y }); }));
 
@@ -458,6 +501,16 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
     function drawRect(c: C2, r: Rect) {
       const X = r.x * T, Y = r.y * T, Wd = r.w * T, H = r.h * T, B = Y + H, m = X + Wd / 2;
+      const img = ({ angkor: WA.angkor, isak: WA.isak, foodstalls: WA.food, fishmarket: WA.fish, bench: WA.bench } as Record<string, HTMLImageElement>)[r.kind];
+      if (img && ok(img)) {
+        // ISAK's stairs sit right of centre in the art, so shift it to put them on the path
+        const dx = r.kind === 'isak' ? -21 : 0, top = B - img.height + (r.kind === 'bench' ? 1 : 0);
+        if (r.kind === 'foodstalls' || r.kind === 'fishmarket') shadow(c, m, B - 3, Wd / 2 - 6, 4, 0.22);
+        if (r.kind === 'bench') shadow(c, m, B - 3, 13, 3);
+        c.drawImage(img, Math.round(m - img.width / 2) + dx, top);
+        if (r.kind === 'isak') glyphs(c, 'UWC', X + 89, top + 73, '#ffffff', 1);
+        return;
+      }
       switch (r.kind) {
         case 'angkor': {
           // back to front: central + inner towers, upper gallery, outer towers, front gallery, entrance, terrace, stairs
@@ -676,6 +729,16 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
         it(2, 0, X + PLOT_COLS * T + 16, Y + 34);
       }
       if (r.kind === 'onsen') for (let i = 0; i < 4; i++) px(c, '#a8e8e2', m - 34 + i * 18 + (RM ? 0 : Math.floor(now / 300 + i) % 4), Y + 52 + (i % 2) * 8, 8, 1);
+      if (r.kind === 'onsen' && ok(WA.npcs)) {
+        // onsen-npcs.png, 36 × 32 cells: rows = grandpa, young woman, snow monkey · cols = relaxed, sigh, eyes open, steam/towel slip
+        const SEQ = [0, 0, 0, 1, 0, 0, 2, 0, 0, 3];
+        ([[-32, 0, 0], [0, 1, 4], [32, 2, 7]] as const).forEach(([dx, row, ph]) => {
+          const f = RM ? 0 : SEQ[(Math.floor(now / 850) + ph) % SEQ.length], bob = RM ? 0 : Math.round(Math.sin(now / 650 + ph));
+          const bx = m + dx - 18, wl = Y + 64;
+          c.drawImage(WA.npcs, f * 36, row * 32, 36, 32, bx, wl - 30 + bob, 36, 32);
+          px(c, '#5fb0b0', bx + 3, wl, 30, 3); px(c, '#9ad8d4', bx + 6 + ((Math.floor(now / 400) + ph) % 3) * 4, wl, 10, 1);
+        });
+      }
       if (r.kind === 'common') {
         const s = RM ? 0 : Math.floor(now / 500) % 6;
         px(c, '#8ec5e6', m - 24 + s, Y + 24, 10, 1); px(c, '#8ec5e6', m + 8 - s, Y + 36, 12, 1);
@@ -686,6 +749,8 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
     function drawTree(c: C2, t: Tree) {
       const X = t.x * T, Y = t.y * T, cx = X + 16, base = Y + 28;
+      const set = WA.trees[t.type], im = set?.[t.v % set.length];
+      if (im && ok(im)) { shadow(c, cx, base + 1, 11, 3); c.drawImage(im, Math.round(cx - im.width / 2), base + 3 - im.height); return; }
       if (t.type === 'palm') {
         shadow(c, cx, base + 1, 11, 3);
         const lean = t.v - 1;
@@ -722,6 +787,12 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     for (const r of [...lms, ...decor]) art.set(r, bake(r.w * T, r.h * T, (c) => drawRect(c, r), r.x * T, r.y * T));
     for (const t of trees) art.set(t, bake(T, T, (c) => drawTree(c, t), t.x * T, t.y * T));
     const blit = (c: C2, o: Rect | Tree) => c.drawImage(art.get(o)!, o.x * T - PADX, o.y * T - PADT);
+    const allArt = [...Object.values(WA).filter((v): v is HTMLImageElement => v instanceof HTMLImageElement), ...Object.values(WA.trees).flat()];
+    Promise.all(allArt.map((im) => im.decode().catch(() => {}))).then(() => {
+      buildGround();
+      for (const r of [...lms, ...decor]) art.set(r, bake(r.w * T, r.h * T, (c) => drawRect(c, r), r.x * T, r.y * T));
+      for (const t of trees) art.set(t, bake(T, T, (c) => drawTree(c, t), t.x * T, t.y * T));
+    });
 
     // ───────────── Garden plot: dig, plant, wait, harvest ─────────────
     const GARDEN = decor.find((d) => d.kind === 'garden')! as unknown as Landmark;
@@ -1064,7 +1135,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       for (const l of lms.filter((x) => x.kind === 'angkor')) {
         const ry = (l.y + l.h) * T, mx = l.x * T + (l.w * T) / 2;
         c.fillStyle = 'rgba(232,200,140,0.2)';
-        for (const [dx, w, hgt] of [[-88, 14, 14], [-52, 18, 24], [0, 26, 36], [52, 18, 24], [88, 14, 14]]) c.fillRect(Math.round(mx + dx - w / 2), ry + 2, w, hgt);
+        for (const [dx, w, hgt] of [[-76, 12, 12], [-46, 16, 22], [0, 24, 32], [46, 16, 22], [76, 12, 12]]) c.fillRect(Math.round(mx + dx - w / 2), ry + 2, w, hgt);
         c.fillStyle = 'rgba(232,200,140,0.1)'; c.fillRect(l.x * T + 6, ry + 2, l.w * T - 12, 6);
       }
 
@@ -1077,6 +1148,14 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       // crossing signals
       const on = tr && Math.floor(now / 300) % 2 === 0;
       for (const [sx, sy] of [[24 * T - 8, PATH_Y * T - 22], [25 * T + 2, (PATH_Y + 1) * T - 2]]) {
+        if (ok(WA.signal)) {
+          const ox = sx + 3 - 19, oy = sy + 22 - 38;
+          c.drawImage(WA.signal, ox, oy);
+          // lights at (11–13, 21–23) and (24–27, 21–23): dim the unlit ones
+          if (!tr || on) px(c, 'rgba(70,16,10,0.85)', ox + 24, oy + 20, 5, 5);
+          if (!tr || !on) px(c, 'rgba(70,16,10,0.85)', ox + 10, oy + 20, 5, 5);
+          continue;
+        }
         px(c, OL, sx + 2, sy, 3, 22); px(c, '#e8e6e0', sx + 3, sy, 1, 22);
         box(c, sx, sy - 6, 7, 6, '#2b2b2b'); px(c, tr ? (on ? '#ff4b3a' : '#5a1a14') : '#5a1a14', sx + 1, sy - 5, 2, 2); px(c, tr ? (on ? '#5a1a14' : '#ff4b3a') : '#5a1a14', sx + 4, sy - 5, 2, 2);
       }
@@ -1084,7 +1163,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       // landmark sparkles + stamps (depth-sorted, so people walk in front of them)
       const drawMark = (l: Landmark, i: number) => {
         const X = l.x * T, Y = l.y * T, Wd = l.w * T;
-        const top = l.kind === 'angkor' ? Math.max(18, Y - 34) : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y + 2 : Y - 6;
+        const top = l.kind === 'angkor' ? Math.max(18, Y - 34) : l.kind === 'jumbo' ? Y - 28 : l.kind === 'isak' ? Y - 12 : l.kind === 'foodstalls' ? Y - 16 : l.kind === 'fishmarket' ? Y - 24 : Y - 6;
         if (!stamps.has(l.id)) {
           const a = RM ? 0.8 : 0.55 + 0.35 * Math.sin(now / 380 + i);
           const by = top - 8 + (RM ? 0 : Math.round(Math.sin(now / 300 + i) * 2)), sx = X + Wd / 2;
@@ -1164,7 +1243,7 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
       const flick = (i: number) => (RM ? 0.4 : 0.32 + 0.12 * Math.sin(now / 130 + i * 2.1));
       for (const l of lms) {
         const X = l.x * T, Y = l.y * T;
-        if (l.kind === 'foodstalls') [[18, 28], [44, 28], [82, 28], [108, 28]].forEach(([dx, dy], i) => glow(X + dx, Y + dy, 22, '255,180,80', flick(i)));
+        if (l.kind === 'foodstalls') (ok(WA.food) ? [[4, 20], [57, 20], [70, 20], [123, 20]] : [[18, 28], [44, 28], [82, 28], [108, 28]]).forEach(([dx, dy], i) => glow(X + dx, Y + dy, 22, '255,180,80', flick(i)));
         if (l.kind === 'konbini') glow(X + 48, Y + 70, 70, '255,250,210', RM ? 0.3 : 0.24 + 0.04 * Math.sin(now / 700));
         if (l.kind === 'onsen' && !RM && Math.random() < 0.35) steam.push({ x: X + l.w * T / 2 - 44 + Math.random() * 88, y: Y + 58 + (Math.random() - 0.5) * 20, at: now });
       }
