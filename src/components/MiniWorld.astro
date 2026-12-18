@@ -65,11 +65,15 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
 
   <div class="mw__top">
     <p class="mw__where" aria-live="polite"><span aria-hidden="true">📍</span> <span class="mw__where-text">Phnom Penh, Cambodia · Golden hour by the river</span></p>
-    <button type="button" class="mw__reset">Reset stamps</button>
+    <div class="mw__actions">
+      <button type="button" class="mw__full" aria-pressed="false"><span aria-hidden="true">⛶</span> <span class="mw__full-label">Full screen</span></button>
+      <button type="button" class="mw__reset">Reset stamps</button>
+    </div>
   </div>
 
   <div class="mw__stage">
     <div class="mw__screen">
+    <button type="button" class="mw__exit" hidden aria-label="Exit full screen">✕ <span>Exit</span></button>
     <canvas tabindex="0" role="application" aria-roledescription="game"
       aria-label="Pixel map of Phnom Penh, Karuizawa and Boston. Use arrow keys or WASD to walk, and E or Space to inspect a glowing landmark or dig in the garden. Every landmark is also listed below the map."></canvas>
 
@@ -145,15 +149,20 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const COLS = 36, PLAY = 18, T = 32, PATH_Y = 10, STEP_MS = 160;
     // Phones get a closer, taller camera (12 × 14.6 tiles instead of 24 × 12.1) so everything is twice as big
     const NARROW = root.clientWidth < 640;
-    const VW = NARROW ? 384 : 768, VH = NARROW ? 512 : 432, HUD = 44, WW = COLS * T, WH = PLAY * T;
+    let VW = NARROW ? 384 : 768, VH = NARROW ? 512 : 432;
+    const HUD = 44, WW = COLS * T, WH = PLAY * T;
     const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const D: Record<Dir, P> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
     const canvas = root.querySelector('canvas')!;
     const ctx = canvas.getContext('2d')!;
-    canvas.width = VW; canvas.height = VH;
-    canvas.style.aspectRatio = `${VW} / ${VH}`;
-    root.querySelector<HTMLElement>('.mw__passport')!.style.height = `${(HUD / VH) * 100}%`;
+    const passportEl = root.querySelector<HTMLElement>('.mw__passport')!;
+    function setView(w: number, h: number) {
+      VW = w; VH = h; canvas.width = VW; canvas.height = VH;
+      canvas.style.aspectRatio = `${VW} / ${VH}`;
+      passportEl.style.height = `${(HUD / VH) * 100}%`;
+    }
+    setView(VW, VH);
 
     // ───────────── World layout ─────────────
     const regionOf = (x: number) => W.regions.find((r) => x >= r.from && x <= r.to)?.id ?? null;
@@ -1096,6 +1105,35 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     }
     // Little speech bubble over her head
     const sayEl = root.querySelector<HTMLElement>('.mw__say')!;
+
+    // ───────────── Full screen: native where supported, a fixed overlay elsewhere (iPhone) ─────────────
+    const stage = root.querySelector<HTMLElement>('.mw__stage')!;
+    const fullBtn = root.querySelector<HTMLButtonElement>('.mw__full')!, exitBtn = root.querySelector<HTMLButtonElement>('.mw__exit')!;
+    const baseView = { w: VW, h: VH };
+    let full = false;
+    const home = document.createComment('mw-stage');
+    function fitFull() {
+      // fill the screen: ~12 tiles across the short side, zooming in further if the map would run out
+      const sw = innerWidth, sh = innerHeight, s = Math.max(1, sw / WW, sh / (WH + HUD), Math.min(sw, sh) / (12.5 * T));
+      setView(Math.min(WW, Math.round(sw / s)), Math.min(WH + HUD, Math.round(sh / s)));
+      snapCam = true;
+    }
+    function setFull(on: boolean) {
+      if (on === full) return;
+      full = on;
+      // lift the stage to <body> so no transformed ancestor traps position: fixed
+      if (on) { stage.before(home); document.body.append(stage); } else home.replaceWith(stage);
+      stage.classList.toggle('is-full', on); document.documentElement.classList.toggle('mw-lock', on);
+      fullBtn.setAttribute('aria-pressed', String(on)); exitBtn.hidden = !on;
+      if (on) { fitFull(); stage.requestFullscreen?.().catch(() => {}); }
+      else { setView(baseView.w, baseView.h); snapCam = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+      canvas.focus({ preventScroll: true });
+    }
+    fullBtn.addEventListener('click', () => setFull(!full));
+    exitBtn.addEventListener('click', () => setFull(false));
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && full) setFull(false); });
+    addEventListener('resize', () => { if (full) fitFull(); });
+    stage.addEventListener('keydown', (e) => { if (e.key === 'Escape' && full && card.hidden) setFull(false); });
     const LINES = ['Whoa! Let’s not cross yet.', 'Nope. Train first.', 'Choo-choo has right of way.', 'Otis, sit. Stay.', 'I’ll wait for this one…', 'Pink train! Worth the wait.'];
     let sayUntil = 0, lineIdx = 0;
     function say(text?: string) {
@@ -1340,6 +1378,26 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     font: 0.72rem var(--font-mono); letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 3px;
   }
   .mw__reset:hover { color: var(--ochre); }
+  .mw__actions { display: flex; align-items: center; gap: 1rem; }
+  .mw__full {
+    display: inline-flex; align-items: center; gap: 0.35em; min-height: 32px; padding: 0 0.7rem; border: 1px solid #6b5a4e; border-radius: 8px;
+    background: transparent; color: #f0e2cc; font: 0.72rem var(--font-mono); letter-spacing: 0.06em; cursor: pointer;
+  }
+  .mw__full:hover { border-color: var(--ochre); color: var(--ochre); }
+  .mw__full:focus-visible, .mw__exit:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; }
+  .mw__exit {
+    position: absolute; top: 10px; right: 10px; z-index: 3; min-height: 36px; padding: 0 0.8rem; border: 0; border-radius: 8px;
+    background: rgba(43, 36, 32, 0.85); color: #f8f1e4; font: 600 0.8rem var(--font-body); cursor: pointer;
+  }
+  .mw__exit[hidden] { display: none; }
+  .mw__stage.is-full {
+    position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #1a1512;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .mw__stage.is-full .mw__screen { width: 100%; max-height: 100%; border: 0; border-radius: 0; }
+  .mw__stage.is-full .mw__screen canvas { width: 100%; height: auto; max-height: 100dvh; object-fit: contain; }
+  .mw__stage.is-full .mw__card { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(92%, 420px); margin: 0; z-index: 4; }
+  :global(html.mw-lock), :global(html.mw-lock body) { overflow: hidden; }
   .mw__reset:focus-visible, .mw__go:focus-visible, .mw__card-close:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; }
 
   .mw__stage { position: relative; }
