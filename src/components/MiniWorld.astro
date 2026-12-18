@@ -143,13 +143,17 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
     const W: World = JSON.parse(root.querySelector('script[type="application/json"]')!.textContent || '{}');
     // T = pixels per tile. The camera shows VW × VH canvas pixels; HUD = passport bar at the bottom.
     const COLS = 36, PLAY = 18, T = 32, PATH_Y = 10, STEP_MS = 160;
-    const VW = 768, VH = 432, HUD = 44, WW = COLS * T, WH = PLAY * T;
+    // Phones get a closer, taller camera (12 × 14.6 tiles instead of 24 × 12.1) so everything is twice as big
+    const NARROW = root.clientWidth < 640;
+    const VW = NARROW ? 384 : 768, VH = NARROW ? 512 : 432, HUD = 44, WW = COLS * T, WH = PLAY * T;
     const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const D: Record<Dir, P> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
     const canvas = root.querySelector('canvas')!;
     const ctx = canvas.getContext('2d')!;
     canvas.width = VW; canvas.height = VH;
+    canvas.style.aspectRatio = `${VW} / ${VH}`;
+    root.querySelector<HTMLElement>('.mw__passport')!.style.height = `${(HUD / VH) * 100}%`;
 
     // ───────────── World layout ─────────────
     const regionOf = (x: number) => W.regions.find((r) => x >= r.from && x <= r.to)?.id ?? null;
@@ -1365,7 +1369,10 @@ const counted = WORLD.landmarks.filter((l) => !l.placeholder);
   .mw__stamp.is-stamped { border: 1.5px solid #c8463a; background: #c8463a; }
   .mw__stamp.is-stamped::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 0.95em; }
   .mw__pp-count { margin-left: auto; color: #f8f1e4; }
-  @media (max-width: 560px) { .mw__pp-name, .mw__pp-title { display: none; } .mw__pp-region:first-of-type { border-left: 0; padding-left: 0; } }
+  @media (max-width: 560px) {
+    .mw__pp-name, .mw__pp-title { display: none; } .mw__pp-region:first-of-type { border-left: 0; padding-left: 0; }
+    .mw__passport { font-size: 0.62rem; }
+  }
 
   /* Speech bubble */
   .mw__say {
